@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.5a2](https://github.com/TigreGotico/json_database/tree/1.0.5a2) (2026-11-28)
+
+[Full Changelog](https://github.com/TigreGotico/json_database/compare/1.0.5a1...1.0.5a2)
+
+**Merged pull requests:**
+
+- ci: add the informational docs standard check [\#46](https://github.com/TigreGotico/json_database/pull/46) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [1.0.5a1](https://github.com/TigreGotico/json_database/tree/1.0.5a1) (2026-10-20)
 
 [Full Changelog](https://github.com/TigreGotico/json_database/compare/1.0.4a2...1.0.5a1)
