@@ -63,7 +63,7 @@ Shared fixtures (temp directories, sample databases) are in `test/conftest.py`.
 | Overall | ~68% (local) / 80% gate in CI |
 
 The CI workflow (`unit_tests.yml`) enforces `--cov-fail-under=80` on Python
-3.10, 3.11, 3.12, and 3.13.
+3.11, 3.12, and 3.13.
 
 ## CI Workflows
 

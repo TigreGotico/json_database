@@ -9,7 +9,7 @@ description = "searchable json database with persistence"
 readme = "README.md"
 license = { text = "MIT" }
 authors = [{ name = "jarbasAI", email = "jarbasai@mailfence.com" }]
-requires-python = ">=3.8"
+requires-python = ">=3.11"
 dependencies = [
     "combo_lock>=0.2.1,<1.0.0",
 ]

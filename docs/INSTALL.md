@@ -2,8 +2,7 @@
 
 ## Python Version Support
 
-Python 3.10, 3.11, 3.12, and 3.13 are tested in CI. Python 3.8 and 3.9 are not
-officially tested but may work.
+Python 3.11, 3.12, and 3.13 are tested in CI.
 
 ## Install from PyPI
 
