@@ -3,7 +3,7 @@
 covers: where the XDG classes put their files and when they read the environment
 source: json_database/__init__.py, json_database/xdg_utils.py
 generated: no
-verify: python3 -c 'import re,sys,subprocess;t=open("docs/XDG.md").read();p=re.findall("```python\n(.*?)```\n\n```text\n(.*?)```",t,re.S);sys.exit(not p or any(subprocess.run([sys.executable,"-c",c],capture_output=True,text=True,cwd=__import__("tempfile").mkdtemp()).stdout!=o for c,o in p))'
+verify: python3 -c 'import re,sys,ast,subprocess,tempfile;f="docs/XDG.md";t=open(f).read();b=re.findall("```python\n(.*?)```(?:\n\n```text\n(.*?)```)?",t,re.S);I=lambda c:exec(compile(ast.Module([n for n in ast.parse(c).body if isinstance(n,(ast.Import,ast.ImportFrom))],[]),f,"exec"));[I(c) for c,o in b];sys.exit(not any(o for c,o in b) or any(subprocess.run([sys.executable,"-c",c],capture_output=True,text=True,cwd=tempfile.mkdtemp()).stdout!=o for c,o in b if o))'
 see: API.md
 -->
 
@@ -41,6 +41,9 @@ data/json_database/users.jsondb
 | `JsonConfigXDG(name)` | `XDG_CONFIG_HOME` | `~/.config` | `json` |
 | `JsonDatabaseXDG(name)` | `XDG_DATA_HOME` | `~/.local/share` | `jsondb` |
 | `EncryptedJsonStorageXDG(key, name)` | `XDG_DATA_HOME` | `~/.local/share` | `ejson` |
+
+`JsonStorageXDG` is for cache data. A user or a cleanup program can delete the cache directory at any time. For data that
+you must keep, use `JsonDatabaseXDG`, `EncryptedJsonStorageXDG` or `JsonConfigXDG`.
 
 The path is `<directory>/<subfolder>/<name>.<extension>`, with `subfolder="json_database"`.
 Each class takes `xdg_folder`, `subfolder` and `extension` to change these parts.

@@ -3,7 +3,7 @@
 covers: which Python versions and packages the library needs
 source: pyproject.toml, .github/workflows/build-tests.yml
 generated: no
-verify: python3 -c 'import re,sys;t=open("docs/INSTALL.md").read();b=re.findall("```python\n(.*?)```",t,re.S);[compile(c,"docs/INSTALL.md","exec") for c in b];[exec(l) for c in b for l in re.findall("^(?:from [a-z_.]+ import [^(\n]+|import [a-z_., ]+)$",c,re.M)];sys.exit(not b)'
+verify: python3 -c 'import re,sys;t=open("docs/INSTALL.md").read();[exec(c) for c in re.findall("```python\n(.*?)```",t,re.S)];p=open("pyproject.toml").read();sys.exit(any(x not in p for x in re.findall("`(combo_lock[^`]*)`",t)) or any(not re.search("^"+x+" *=",p,re.M) for x in re.findall(r"json_database\[(\w+)\]",t)) or not re.search("requires-python = .>="+re.findall(r"Python (3\.\d+) or later",t)[0],p))'
 see: QUICKSTART.md
 -->
 

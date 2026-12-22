@@ -3,7 +3,7 @@
 covers: what the library does, how to install it, and one example
 source: json_database/__init__.py, pyproject.toml
 generated: no
-verify: python3 -c 'import re,sys,subprocess;t=open("README.md").read();p=re.findall("```python\n(.*?)```\n\n```text\n(.*?)```",t,re.S);sys.exit(not p or any(subprocess.run([sys.executable,"-c",c],capture_output=True,text=True,cwd=__import__("tempfile").mkdtemp()).stdout!=o for c,o in p))'
+verify: python3 -c 'import re,sys,ast,subprocess,tempfile;f="README.md";t=open(f).read();b=re.findall("```python\n(.*?)```(?:\n\n```text\n(.*?)```)?",t,re.S);I=lambda c:exec(compile(ast.Module([n for n in ast.parse(c).body if isinstance(n,(ast.Import,ast.ImportFrom))],[]),f,"exec"));[I(c) for c,o in b];sys.exit(not any(o for c,o in b) or any(subprocess.run([sys.executable,"-c",c],capture_output=True,text=True,cwd=tempfile.mkdtemp()).stdout!=o for c,o in b if o))'
 see: docs/index.md
 -->
 
@@ -46,8 +46,10 @@ The `with` block saves the file when it ends, also when it ends with an error.
 ## Limits
 
 - The lock covers one load or one save. Two processes that change one file can lose a change.
-- When a file does not parse, the library logs an error and starts empty. A later save replaces the file.
-- An encryption key has 16 characters.
+- When a file does not parse, the library logs an error and starts empty. A later save writes the
+  new content to that path. Copy the file first if you need the old content.
+- An encryption key has 16 characters. A cut or replaced encrypted file can load with no error: see
+  [Encryption](docs/ENCRYPTION.md#a-changed-file).
 
 ## Documentation
 

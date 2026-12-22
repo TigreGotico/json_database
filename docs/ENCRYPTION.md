@@ -3,7 +3,7 @@
 covers: what EncryptedJsonStorage writes, what key it takes and what it does not protect
 source: json_database/crypto.py, json_database/__init__.py:EncryptedJsonStorage
 generated: no
-verify: python3 -c 'import re,sys,subprocess;t=open("docs/ENCRYPTION.md").read();p=re.findall("```python\n(.*?)```\n\n```text\n(.*?)```",t,re.S);sys.exit(not p or any(subprocess.run([sys.executable,"-c",c],capture_output=True,text=True,cwd=__import__("tempfile").mkdtemp()).stdout!=o for c,o in p))'
+verify: python3 -c 'import re,sys,ast,subprocess,tempfile;f="docs/ENCRYPTION.md";t=open(f).read();b=re.findall("```python\n(.*?)```(?:\n\n```text\n(.*?)```)?",t,re.S);I=lambda c:exec(compile(ast.Module([n for n in ast.parse(c).body if isinstance(n,(ast.Import,ast.ImportFrom))],[]),f,"exec"));[I(c) for c,o in b];sys.exit(not any(o for c,o in b) or any(subprocess.run([sys.executable,"-c",c],capture_output=True,text=True,cwd=tempfile.mkdtemp()).stdout!=o for c,o in b if o))'
 see: XDG.md
 -->
 
@@ -13,10 +13,11 @@ It needs the [`crypto` extra](INSTALL.md).
 ## Example
 
 ```python
-import json
+import json, os
 from json_database import EncryptedJsonStorage
 
-key = "1234567890123456"   # 16 characters
+os.environ["APP_KEY"] = "1234567890123456"   # only for this example: set it outside the program
+key = os.environ["APP_KEY"]                  # 16 characters
 store = EncryptedJsonStorage(key, "secrets.ejson")
 store["api_key"] = "abc123"
 store.store()
@@ -40,12 +41,31 @@ MAC check failed
 ## What is on disk
 
 The JSON data is compressed with zlib, then encrypted. The file holds three hex strings.
-Each save uses a random nonce. A wrong key or a changed file stops the load with `ValueError`.
+Each save uses a random nonce.
 
-A payload with no `tag` field is also accepted: its last 16 bytes of `ciphertext` are the tag.
+A payload with no `tag` field is also accepted: its last 16 bytes of `ciphertext` are the tag. The Web Crypto API of a
+browser writes the tag in that place, so the library can read what a browser encrypted, if the text was compressed with
+zlib first.
+
+## A changed file
+
+**A load that works does not prove that the file is complete or recent.** Only a changed `ciphertext`, `tag` or `nonce`
+value is found.
+
+| File | Result of the load |
+| :--- | :--- |
+| Wrong key, or a changed value in the payload | `ValueError` |
+| `ciphertext` or `nonce` missing | `KeyError` |
+| Cut off, empty, or not JSON | **An empty dict.** The library writes an error to the log and raises nothing. |
+| `{}` | **An empty dict**, with no message. |
+| An older copy of the file | **The old data**, with no message. |
+
+A person who can write the file can thus delete your data or put old data back, without the key. If an empty dict is
+not a valid state for your program, check for it after the load, before you save.
 
 ## The key
 
+- Keep the key out of the source code. Read it from an environment variable or a secrets manager, as in the example.
 - The class needs a `str` of 16 characters, else it raises `AssertionError`.
 - With 16 ASCII characters, the key has 16 bytes and the cipher is **AES-128**.
 - The library does not derive or stretch the key. The bytes of the string are the AES key. Use random characters.
@@ -54,6 +74,7 @@ A payload with no `tag` field is also accepted: its last 16 bytes of `ciphertext
 ## What it does not protect
 
 - A person with the key can read and change the file.
+- A person who can write the file can empty it or replace it with an older copy. See [a changed file](#a-changed-file).
 - The file name, size and modification time are visible. The size depends on the content.
 - The data in memory is plain.
 

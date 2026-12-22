@@ -3,7 +3,7 @@
 covers: how the classes relate and how a save, a lock and a search work
 source: json_database/__init__.py, json_database/utils.py
 generated: no
-verify: python3 -c 'import re,sys;t=open("docs/ARCHITECTURE.md").read();b=re.findall("```python\n(.*?)```",t,re.S);[compile(c,"docs/ARCHITECTURE.md","exec") for c in b];[exec(l) for c in b for l in re.findall("^(?:from [a-z_.]+ import [^(\n]+|import [a-z_., ]+)$",c,re.M)];sys.exit(not b)'
+verify: python3 -c 'import re,sys;t=open("docs/ARCHITECTURE.md").read();exec(re.findall("```python\n(.*?)```",t,re.S)[0]);import json_database as J;T=re.findall("```text\n(.*?)```",t,re.S)[0];L=[(re.match(r"[^\w]*",l).end()//4,re.findall(r"\w+",l)[0]) for l in T.splitlines()[1:]];sys.exit(len(L)<7 or any(getattr(J,n).__base__.__name__!=(next((m for e,m in L[:i][::-1] if e==d-1),"dict")) for i,(d,n) in enumerate(L)))'
 see: DEVELOPMENT.md
 -->
 

@@ -3,7 +3,7 @@
 covers: what each search method and Query filter returns
 source: json_database/search.py, json_database/utils.py
 generated: no
-verify: python3 -c 'import re,sys,subprocess;t=open("docs/SEARCH.md").read();p=re.findall("```python\n(.*?)```\n\n```text\n(.*?)```",t,re.S);sys.exit(not p or any(subprocess.run([sys.executable,"-c",c],capture_output=True,text=True,cwd=__import__("tempfile").mkdtemp()).stdout!=o for c,o in p))'
+verify: python3 -c 'import re,sys,ast,subprocess,tempfile;f="docs/SEARCH.md";t=open(f).read();b=re.findall("```python\n(.*?)```(?:\n\n```text\n(.*?)```)?",t,re.S);I=lambda c:exec(compile(ast.Module([n for n in ast.parse(c).body if isinstance(n,(ast.Import,ast.ImportFrom))],[]),f,"exec"));[I(c) for c,o in b];sys.exit(not any(o for c,o in b) or any(subprocess.run([sys.executable,"-c",c],capture_output=True,text=True,cwd=tempfile.mkdtemp()).stdout!=o for c,o in b if o))'
 see: ENCRYPTION.md
 -->
 
@@ -37,8 +37,28 @@ print(db.search_by_key("city"))
 
 Both methods return the dict that holds the key. That dict can be inside a record, as in the example.
 `search_by_key` skips a `None` value, unless `include_empty=True`.
-With `fuzzy=True`, each result is a `(dict, score)` pair, and the best score is first.
-The score is the `difflib.SequenceMatcher` ratio from 0 to 1.
+With `fuzzy=True`, each result is a `(dict, score)` pair. The score is the `difflib.SequenceMatcher` ratio from 0 to 1.
+
+**The results are in record order, not in score order.** Only the matches inside one record are sorted. Sort the list
+to get the best match first:
+
+```python
+from json_database import JsonDatabase
+
+db = JsonDatabase("words", "words.json")
+for word in ("cart", "care", "car"):
+    db.add_item({"word": word})
+
+found = db.search_by_value("word", "care", fuzzy=True)
+print([(r["word"], round(score, 2)) for r, score in found])
+found.sort(key=lambda pair: pair[1], reverse=True)
+print(found[0][0])
+```
+
+```text
+[('cart', 0.75), ('care', 1.0), ('car', 0.86)]
+{'word': 'care'}
+```
 
 ## Query filters
 
