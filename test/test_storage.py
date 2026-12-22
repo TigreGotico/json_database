@@ -3,7 +3,7 @@
 import os
 import json
 import pytest
-from json_database import JsonStorage
+from json_database import JsonDatabase, JsonStorage
 from json_database.exceptions import DatabaseNotCommitted, SessionError
 
 
@@ -508,6 +508,52 @@ class TestJsonStorageAtomicWrite:
 
         stat = os.stat(db_file)
         assert (stat.st_uid, stat.st_gid) == (owner.pw_uid, owner.pw_gid)
+
+
+class TestStoreAfterFailedLoad:
+    """store() keeps the text of a file that did not load."""
+
+    BROKEN = '{"token": "abc",}'
+
+    @staticmethod
+    def texts(directory):
+        return sorted(p.read_text() for p in directory.iterdir())
+
+    @pytest.mark.xfail(strict=True, raises=AssertionError,
+                       reason="json_database#50")
+    def test_store_keeps_the_text(self, tmp_path):
+        path = tmp_path / "store.json"
+        path.write_text(self.BROKEN)
+        storage = JsonStorage(str(path), disable_lock=True)
+        storage["new"] = 1
+        storage.store()
+        assert self.BROKEN in self.texts(tmp_path)
+
+    @pytest.mark.xfail(strict=True, raises=AssertionError,
+                       reason="json_database#50")
+    def test_database_commit_keeps_the_text(self, tmp_path):
+        path = tmp_path / "users.json"
+        path.write_text(self.BROKEN)
+        db = JsonDatabase("users", path=str(path), disable_lock=True)
+        db.add_item({"name": "Alice"})
+        db.commit()
+        assert self.BROKEN in self.texts(tmp_path)
+
+    def test_store_after_failed_load_writes_the_new_data(self, tmp_path):
+        path = tmp_path / "store.json"
+        path.write_text(self.BROKEN)
+        storage = JsonStorage(str(path), disable_lock=True)
+        storage["new"] = 1
+        storage.store()
+        assert dict(JsonStorage(str(path), disable_lock=True)) == {"new": 1}
+
+    def test_store_after_good_load_adds_no_file(self, tmp_path):
+        path = tmp_path / "store.json"
+        path.write_text('{"token": "abc"}')
+        storage = JsonStorage(str(path), disable_lock=True)
+        storage["new"] = 1
+        storage.store()
+        assert list(tmp_path.iterdir()) == [path]
 
 
 class TestStoreDirectoryRace:
