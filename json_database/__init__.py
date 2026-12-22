@@ -96,6 +96,7 @@ class JsonStorage(dict):
         with self.lock:
             path = expanduser(path)
             if exists(path) and isfile(path):
+                self._unread_paths.add(path)
                 # Parse into a scratch dict first. Only replace the current
                 # in-memory contents once parsing succeeds: a concurrent
                 # writer can leave the file transiently truncated/invalid
@@ -108,12 +109,11 @@ class JsonStorage(dict):
                 except Exception as e:
                     LOG.error("Error loading json '{}'".format(path))
                     LOG.error(repr(e))
-                    self._unread_paths.add(path)
                     return
-                self._unread_paths.discard(path)
                 self.clear()
                 for key in config:
                     self[key] = config[key]
+                self._unread_paths.discard(path)
                 LOG.debug("Json {} loaded".format(path))
             else:
                 LOG.debug("Json '{}' not defined, skipping".format(path))

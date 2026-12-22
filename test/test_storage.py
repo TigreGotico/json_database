@@ -592,6 +592,16 @@ class TestStoreAfterFailedLoad:
         storage.store()
         assert self.BROKEN in self.texts(tmp_path)
 
+    def test_store_keeps_json_that_is_not_an_object(self, tmp_path):
+        path = tmp_path / "store.json"
+        path.write_text('{"token": "abc"}')
+        storage = JsonStorage(str(path), disable_lock=True)
+        path.write_text('["abc"]')
+        with pytest.raises(TypeError):
+            storage.reload()
+        storage.store()
+        assert '["abc"]' in self.texts(tmp_path)
+
     def test_store_after_failed_load_writes_the_new_data(self, tmp_path):
         path = tmp_path / "store.json"
         path.write_text(self.BROKEN)

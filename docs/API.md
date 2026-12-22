@@ -34,10 +34,11 @@ threads and OS processes.
 
 `json_database/__init__.py:54`
 
-Clears the current dict and repopulates it from the file at `path`. Supports
-commented JSON (lines starting with `//` or `#` are ignored). Silently skips
-if the file does not exist. When the file cannot be read or parsed, the error is
-logged and the current content of the dict stays.
+Replaces the content of the dict with the content of the file at `path`.
+Supports commented JSON (lines starting with `//` or `#` are ignored). When the
+file does not exist, nothing changes. When the file cannot be read or parsed,
+the error is logged and nothing is raised. The dict keeps the content that it
+had. For a new instance, that is an empty dict.
 
 #### `reload() -> None`
 
@@ -54,10 +55,23 @@ Serialises the dict to JSON and writes it to `path` (defaults to `self.path`).
 Creates parent directories if they are missing. Writes with `indent=4` and
 `ensure_ascii=False`.
 
-When the last load of the file failed, `store()` does not destroy it. The old
-file stays in the same directory as `<path>.<time in ns>.corrupt`, and a warning
-in the log gives its name. Repair that file by hand to get the data back. The
-library never reads or deletes it.
+When this instance could not load the file at `path`, `store()` renames the old
+file before it writes the new one. The old file gets the name
+`<path>.<timestamp>.corrupt`, for example
+`settings.json.1797958504123456789.corrupt`. It keeps its owner and its mode. A
+warning in the log gives the name.
+
+To get the old data back:
+
+1. Stop the program that uses the file.
+2. Correct the `.corrupt` file. The `Error loading json` entry in the log is
+   followed by the line and column of the mistake.
+3. Give the file its original name again. This replaces the file that was written
+   after the failed load.
+4. Start the program.
+
+The library never reads or deletes a `.corrupt` file. Delete it when you no
+longer need it.
 
 #### `remove() -> None`
 
