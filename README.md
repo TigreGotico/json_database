@@ -1,107 +1,68 @@
 # json_database
+<!-- agent-hint
+covers: what the library does, how to install it, and one example
+source: json_database/__init__.py, pyproject.toml
+generated: no
+verify: python3 -c 'import re,sys,subprocess;t=open("README.md").read();p=re.findall("```python\n(.*?)```\n\n```text\n(.*?)```",t,re.S);sys.exit(not p or any(subprocess.run([sys.executable,"-c",c],capture_output=True,text=True,cwd=__import__("tempfile").mkdtemp()).stdout!=o for c,o in p))'
+see: docs/index.md
+-->
 
-Searchable, persistent Python dict database backed by JSON files — for those
-times when SQL is overkill.
-
-[![Unit Tests](https://github.com/TigreGotico/json_database/actions/workflows/unit_tests.yml/badge.svg)](https://github.com/TigreGotico/json_database/actions/workflows/unit_tests.yml)
-[![codecov](https://codecov.io/gh/TigreGotico/json_database/branch/master/graph/badge.svg)](https://codecov.io/gh/TigreGotico/json_database)
-[![PyPI](https://img.shields.io/pypi/v/json_database)](https://pypi.org/project/json_database/)
-[![PyPI - Python Version](https://img.shields.io/pypi/pyversions/json_database)](https://pypi.org/project/json_database/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+`json_database` is a Python `dict` that you save to a JSON file, and a list of records that you can search.
+Use it for a small program that does not need a database server.
 
 ## Install
 
 ```bash
-pip install json_database
+uv pip install --prerelease=allow json_database
+uv pip install --prerelease=allow 'json_database[crypto]'   # with encryption
 ```
 
-Encryption features additionally require `pycryptodomex`:
-
-```bash
-pip install json_database pycryptodomex
-```
-
-## Quick Start
+## Quickstart
 
 ```python
 from json_database import JsonStorage, JsonDatabase
 from json_database.search import Query
 
-# Persistent dict
-with JsonStorage("/tmp/config.json") as cfg:
-    cfg["host"] = "localhost"
-    cfg["port"] = 5432
-# auto-saved on exit
+with JsonStorage("config.json") as config:
+    config["port"] = 5432
+print(JsonStorage("config.json"))
 
-# Searchable list-of-records
-with JsonDatabase("users", "/tmp/users.jsondb") as db:
+with JsonDatabase("users", "users.jsondb") as db:
     db.add_item({"name": "Alice", "role": "admin"})
-    db.add_item({"name": "Bob",   "role": "user"})
+    db.add_item({"name": "Bob", "role": "user"})
 
-admins = db.search_by_value("role", "admin")
-
-# Fluent query builder
-results = Query(db).equal("role", "user").build()
+print(db.search_by_value("role", "admin"))
+print(Query(db).equal("role", "user").build())
 ```
 
-## Features
+```text
+{'port': 5432}
+[{'name': 'Alice', 'role': 'admin'}]
+[{'name': 'Bob', 'role': 'user'}]
+```
 
-- Pure Python, minimal dependencies (`combo_lock` only)
-- Persistent dict (`JsonStorage`) and list-of-records database (`JsonDatabase`)
-- Recursive search by key and key/value pair, with optional fuzzy matching
-- Fluent `Query` builder for multi-condition filtering
-- AES-256-GCM encryption at rest (`EncryptedJsonStorage`)
-- XDG Base Directory compliant variants for Linux applications
-- File locking via `combo_lock` for safe concurrent access
-- Supports commented JSON files (`//` and `#` line comments)
-- Arbitrary Python objects stored via automatic `jsonify_recursively` conversion
+The `with` block saves the file when it ends, also when it ends with an error.
 
-## Configuration / Key Options
+## Limits
 
-| Class | Default path | Use for |
-|---|---|---|
-| `JsonStorage(path)` | user-specified | any persistent dict |
-| `JsonStorageXDG(name)` | `~/.cache/json_database/{name}.json` | cache / temp data |
-| `JsonConfigXDG(name)` | `~/.config/json_database/{name}.json` | app settings |
-| `JsonDatabaseXDG(name)` | `~/.local/share/json_database/{name}.jsondb` | persistent records |
-| `EncryptedJsonStorage(key, path)` | user-specified | sensitive data at rest |
-
-> **Note:** Item IDs in `JsonDatabase` are stable list indices. `add_item` and
-> `append` return the zero-based slot index of the new item. Removing an item
-> tombstones its slot rather than shifting subsequent IDs, so an ID obtained
-> from `add_item` or `get_item_id` remains valid for the lifetime of the
-> database file. Tombstoned slots are invisible to iteration, search,
-> `__contains__`, and `__len__`; accessing one via `db[item_id]` raises
-> `InvalidItemID`.
-
-> **Warning:** Encryption keys longer than 16 bytes are silently truncated to
-> 16 bytes. Always use exactly 16 bytes.
+- The lock covers one load or one save. Two processes that change one file can lose a change.
+- When a file does not parse, the library logs an error and starts empty. A later save replaces the file.
+- An encryption key has 16 characters.
 
 ## Documentation
 
-- [Installation](docs/INSTALL.md) — dependencies, Python version support
-- [Quick Start](docs/QUICKSTART.md) — 5-minute walkthrough with examples
-- [API Reference](docs/API.md) — all public classes and methods
-- [Encryption](docs/ENCRYPTION.md) — AES-GCM details, key rules, security notes
-- [XDG Paths](docs/XDG.md) — XDG spec support and path resolution
-- [Search and Query](docs/SEARCH.md) — all filter methods, fuzzy matching
-- [Development](docs/DEVELOPMENT.md) — running tests, CI, contributing
-- [Architecture](docs/ARCHITECTURE.md) — class hierarchy, data flow, design
-
-## HiveMind Integration
-
-The HiveMind database-plugin adapter that used to ship as
-`json_database.hpm:JsonDB` has been extracted into its own package,
-[`hivemind-json-db-plugin`](https://github.com/JarbasHiveMind/hivemind-json-db-plugin),
-so it can release on a HiveMind-aligned cadence and `json_database` doesn't pull
-in `hivemind-plugin-manager` for users who don't need it.
-
-For the 1.x line, `pip install json_database[hpm]` continues to work — it now
-transitively installs `hivemind-json-db-plugin` so the `hivemind.database`
-entry point remains available without code changes. **The `[hpm]` extra will
-be removed in 2.0.0;** users should migrate to
-`pip install hivemind-json-db-plugin` directly.
+| Page | What you get there |
+| :--- | :--- |
+| [Index](docs/index.md) | The reading order. |
+| [Installation](docs/INSTALL.md) | Python versions, dependencies and the extras. |
+| [Quick start](docs/QUICKSTART.md) | Storage, records, search and save. |
+| [Search and query](docs/SEARCH.md) | Each search method and filter. |
+| [Encryption](docs/ENCRYPTION.md) | What the encrypted storage does and does not protect. |
+| [XDG paths](docs/XDG.md) | Files in the standard user directories. |
+| [API reference](docs/API.md) | Each class and method. |
+| [Architecture](docs/ARCHITECTURE.md) | How a save and a search work. |
+| [Development](docs/DEVELOPMENT.md) | Tests and CI workflows. |
 
 ## License
 
-MIT
+[MIT](LICENSE).
