@@ -36,7 +36,8 @@ threads and OS processes.
 
 Clears the current dict and repopulates it from the file at `path`. Supports
 commented JSON (lines starting with `//` or `#` are ignored). Silently skips
-if the file does not exist.
+if the file does not exist. When the file cannot be read or parsed, the error is
+logged and the current content of the dict stays.
 
 #### `reload() -> None`
 
@@ -52,6 +53,11 @@ exist.
 Serialises the dict to JSON and writes it to `path` (defaults to `self.path`).
 Creates parent directories if they are missing. Writes with `indent=4` and
 `ensure_ascii=False`.
+
+When the last load of the file failed, `store()` does not destroy it. The old
+file stays in the same directory as `<path>.<time in ns>.corrupt`, and a warning
+in the log gives its name. Repair that file by hand to get the data back. The
+library never reads or deletes it.
 
 #### `remove() -> None`
 

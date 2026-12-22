@@ -3,7 +3,7 @@
 import os
 import json
 import pytest
-from json_database import JsonDatabase, JsonStorage
+from json_database import EncryptedJsonStorage, JsonDatabase, JsonStorage
 from json_database.exceptions import DatabaseNotCommitted, SessionError
 
 
@@ -519,8 +519,6 @@ class TestStoreAfterFailedLoad:
     def texts(directory):
         return sorted(p.read_text() for p in directory.iterdir())
 
-    @pytest.mark.xfail(strict=True, raises=AssertionError,
-                       reason="json_database#50")
     def test_store_keeps_the_text(self, tmp_path):
         path = tmp_path / "store.json"
         path.write_text(self.BROKEN)
@@ -529,14 +527,69 @@ class TestStoreAfterFailedLoad:
         storage.store()
         assert self.BROKEN in self.texts(tmp_path)
 
-    @pytest.mark.xfail(strict=True, raises=AssertionError,
-                       reason="json_database#50")
     def test_database_commit_keeps_the_text(self, tmp_path):
         path = tmp_path / "users.json"
         path.write_text(self.BROKEN)
         db = JsonDatabase("users", path=str(path), disable_lock=True)
         db.add_item({"name": "Alice"})
         db.commit()
+        assert self.BROKEN in self.texts(tmp_path)
+
+    def test_encrypted_store_keeps_the_text(self, tmp_path, encryption_key):
+        path = tmp_path / "store.ejson"
+        path.write_text(self.BROKEN)
+        storage = EncryptedJsonStorage(encryption_key, str(path),
+                                       disable_lock=True)
+        storage["new"] = 1
+        storage.store()
+        assert self.BROKEN in self.texts(tmp_path)
+
+    def test_store_keeps_the_text_without_hard_links(self, tmp_path,
+                                                     monkeypatch):
+        def no_links(src, dst):
+            raise PermissionError("no hard links here")
+        monkeypatch.setattr(os, "link", no_links)
+        path = tmp_path / "store.json"
+        path.write_text(self.BROKEN)
+        storage = JsonStorage(str(path), disable_lock=True)
+        storage["new"] = 1
+        storage.store()
+        assert self.BROKEN in self.texts(tmp_path)
+        assert json.loads(path.read_text()) == {"new": 1}
+
+    def test_kept_file_has_the_mode_of_the_original(self, tmp_path):
+        path = tmp_path / "store.json"
+        path.write_text(self.BROKEN)
+        path.chmod(0o600)
+        storage = JsonStorage(str(path), disable_lock=True)
+        storage.store()
+        kept, = tmp_path.glob("store.json.*.corrupt")
+        assert kept.stat().st_mode & 0o777 == 0o600
+
+    def test_only_the_first_store_keeps_a_file(self, tmp_path):
+        path = tmp_path / "store.json"
+        path.write_text(self.BROKEN)
+        storage = JsonStorage(str(path), disable_lock=True)
+        storage.store()
+        storage.store()
+        assert len(list(tmp_path.iterdir())) == 2
+
+    def test_store_after_recovered_reload_adds_no_file(self, tmp_path):
+        path = tmp_path / "store.json"
+        path.write_text(self.BROKEN)
+        storage = JsonStorage(str(path), disable_lock=True)
+        path.write_text('{"token": "abc"}')
+        storage.reload()
+        storage.store()
+        assert list(tmp_path.iterdir()) == [path]
+
+    def test_store_to_another_path_keeps_the_text(self, tmp_path):
+        path = tmp_path / "store.json"
+        path.write_text(self.BROKEN)
+        storage = JsonStorage(str(path), disable_lock=True)
+        storage.store(str(tmp_path / "other.json"))
+        assert path.read_text() == self.BROKEN
+        storage.store()
         assert self.BROKEN in self.texts(tmp_path)
 
     def test_store_after_failed_load_writes_the_new_data(self, tmp_path):

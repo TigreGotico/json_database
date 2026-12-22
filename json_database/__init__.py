@@ -5,6 +5,7 @@ from os import makedirs, remove
 from os.path import expanduser, isdir, dirname, exists, isfile, join
 from pprint import pprint
 from tempfile import gettempdir, mkstemp
+from time import time_ns
 
 from combo_lock import ComboLock
 
@@ -80,6 +81,8 @@ class JsonStorage(dict):
         else:
             self.lock = ComboLock(lock_path)
         self.path = path
+        # files that exist but did not load; store() keeps their text
+        self._unread_paths = set()
         if self.path:
             self.load_local(self.path)
 
@@ -105,7 +108,9 @@ class JsonStorage(dict):
                 except Exception as e:
                     LOG.error("Error loading json '{}'".format(path))
                     LOG.error(repr(e))
+                    self._unread_paths.add(path)
                     return
+                self._unread_paths.discard(path)
                 self.clear()
                 for key in config:
                     self[key] = config[key]
@@ -126,6 +131,9 @@ class JsonStorage(dict):
     def store(self, path=None):
         """
             store the json db locally.
+
+            If the last load of the file failed, the file that is on disk is
+            kept beside the new one as ``<path>.<time in ns>.corrupt``.
         """
         with self.lock:
             path = path or self.path
@@ -136,10 +144,12 @@ class JsonStorage(dict):
             if dirname(path) and not isdir(dirname(path)):
                 makedirs(dirname(path), exist_ok=True)
             self._atomic_write(path, json.dumps(self, indent=4,
-                                                ensure_ascii=False))
+                                                ensure_ascii=False),
+                               keep_old=path in self._unread_paths)
+            self._unread_paths.discard(path)
 
     @staticmethod
-    def _atomic_write(path, data):
+    def _atomic_write(path, data, keep_old=False):
         """Replace the file at ``path`` with ``data`` in one step.
 
         Writing directly into the destination truncates it before the new
@@ -152,6 +162,9 @@ class JsonStorage(dict):
         The temporary file sits beside the destination until the replace,
         so a store needs room for both copies. On a full partition even a
         write that makes the file smaller can now fail.
+
+        With ``keep_old`` the previous file stays beside the new one, under
+        the name ``<path>.<time in ns>.corrupt``.
         """
         # Follow the symlink and replace what it points at. os.replace on
         # the link would put a regular file where the link was, quietly
@@ -180,6 +193,17 @@ class JsonStorage(dict):
                     # owns it out. Only root can give a file away; for any
                     # other user the owner cannot change anyway.
                     os.chown(tmp_path, stat.st_uid, stat.st_gid)
+                if keep_old:
+                    kept_path = f"{real_path}.{time_ns()}.corrupt"
+                    try:
+                        # a second name for the same file: the destination
+                        # never goes missing, and owner and mode stay
+                        os.link(real_path, kept_path)
+                    except OSError:
+                        # FAT and some network shares have no hard links
+                        os.rename(real_path, kept_path)
+                    LOG.warning(f"'{path}' did not load, its old content "
+                                f"is kept in '{kept_path}'")
             os.replace(tmp_path, real_path)
         except BaseException:
             if exists(tmp_path):
