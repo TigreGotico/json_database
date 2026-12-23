@@ -4,7 +4,7 @@ import os
 import json
 import pytest
 from json_database import EncryptedJsonStorage, JsonStorage
-from json_database.exceptions import DatabaseNotCommitted, SessionError
+from json_database.exceptions import DatabaseNotCommitted, EncryptedFileError, SessionError
 
 
 class TestEncryptedJsonStorage:
@@ -105,7 +105,7 @@ class TestEncryptedJsonStorage:
 
         # Creating EncryptedJsonStorage with wrong key and loading triggers decryption
         # which will fail because the MAC tag won't match
-        with pytest.raises(ValueError):
+        with pytest.raises(EncryptedFileError):
             storage2 = EncryptedJsonStorage(wrong_key, temp_db_path, disable_lock=True)
 
     def test_context_manager_encrypts_and_stores(self, temp_db_path, encryption_key):
@@ -253,19 +253,55 @@ class TestEncryptedJsonStorage:
         storage.remove()
         assert not os.path.exists(temp_db_path)
 
-    def test_reload_encrypted_with_corrupted_data(self, temp_db_path, encryption_key):
-        """Test reload with corrupted encrypted data doesn't raise but loads empty."""
-        storage = EncryptedJsonStorage(encryption_key, temp_db_path, disable_lock=True)
+    @pytest.mark.parametrize("damage", [
+        lambda text: text[:len(text) // 2],
+        lambda text: "",
+        lambda text: "{}",
+        lambda text: "[]",
+        lambda text: "{bad json}",
+        lambda text: '{"key": "value"}',
+        lambda text: text.replace('"nonce"', '"other"'),
+        lambda text: text.replace('"tag": "', '"tag": "00'),
+    ], ids=["cut", "zero bytes", "empty object", "empty list", "not json",
+            "not encrypted", "no nonce", "changed tag"])
+    def test_damaged_file_raises_and_stays(self, tmp_path, encryption_key, damage):
+        """A damaged file is not taken for an empty store."""
+        path = tmp_path / "test.json"
+        storage = EncryptedJsonStorage(encryption_key, str(path), disable_lock=True)
         storage["key"] = "value"
         storage.store()
+        damaged = damage(path.read_text())
+        path.write_text(damaged)
 
-        # Corrupt the file
-        with open(temp_db_path, 'w') as f:
-            f.write("{bad json}")
+        with pytest.raises(EncryptedFileError, match="test.json"):
+            EncryptedJsonStorage(encryption_key, str(path), disable_lock=True)
+        with pytest.raises(EncryptedFileError):
+            storage.reload()
 
-        # Reload should not raise but load as empty dict (error is logged)
-        storage2 = EncryptedJsonStorage(encryption_key, temp_db_path, disable_lock=True)
-        assert len(storage2) == 0  # Corrupted data results in empty storage
+        assert path.read_bytes() == damaged.encode()
+        assert list(tmp_path.iterdir()) == [path]
+        assert storage == {"key": "value"}
+
+    @pytest.mark.parametrize("damaged", ["", "{}", "[]"])
+    def test_store_after_failed_reload_keeps_the_damaged_file(
+            self, tmp_path, encryption_key, damaged):
+        path = tmp_path / "test.json"
+        storage = EncryptedJsonStorage(encryption_key, str(path), disable_lock=True)
+        storage["key"] = "value"
+        storage.store()
+        path.write_text(damaged)
+        with pytest.raises(EncryptedFileError):
+            storage.reload()
+        storage.store()
+
+        kept, = tmp_path.glob("test.json.*.corrupt")
+        assert kept.read_text() == damaged
+        assert EncryptedJsonStorage(encryption_key, str(path), disable_lock=True) == {"key": "value"}
+
+    def test_missing_file_starts_empty(self, tmp_path, encryption_key):
+        path = tmp_path / "test.json"
+        assert EncryptedJsonStorage(encryption_key, str(path), disable_lock=True) == {}
+        assert not path.exists()
 
     def test_encrypted_storage_with_context_manager_error(self, tmp_path, encryption_key):
         """Test context manager error handling with encrypted storage."""

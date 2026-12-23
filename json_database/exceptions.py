@@ -20,3 +20,7 @@ class DecryptionKeyError(KeyError):
 
 class EncryptionKeyError(KeyError):
     """ Could not encrypt payload """
+
+
+class EncryptedFileError(ValueError):
+    """ The encrypted file is damaged, is not encrypted, or has another key """

@@ -68,9 +68,10 @@ representation never leaks into Python code that holds a reference to the object
 
 ## Loading
 
-On construction, `load_local` calls the parent loader (which reads the JSON
-ciphertext blob), then immediately decrypts and replaces the dict contents with
-plaintext. `json_database/__init__.py:155-167`
+On construction, `load_local` reads the JSON ciphertext blob, decrypts it and
+fills the dict with the plaintext. A file that does not exist gives an empty
+dict. A file that exists but does not decrypt raises `EncryptedFileError`, and
+the file stays as it was.
 
 ## Web Crypto Compatibility
 

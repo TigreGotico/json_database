@@ -4,7 +4,8 @@ import os
 import json
 import pytest
 from json_database import EncryptedJsonStorage, JsonDatabase, JsonStorage
-from json_database.exceptions import DatabaseNotCommitted, SessionError
+from json_database.exceptions import DatabaseNotCommitted, EncryptedFileError, \
+    SessionError
 
 
 class TestJsonStorageErrorHandling:
@@ -537,10 +538,14 @@ class TestStoreAfterFailedLoad:
 
     def test_encrypted_store_keeps_the_text(self, tmp_path, encryption_key):
         path = tmp_path / "store.ejson"
-        path.write_text(self.BROKEN)
         storage = EncryptedJsonStorage(encryption_key, str(path),
                                        disable_lock=True)
         storage["new"] = 1
+        storage.store()
+        path.write_text(self.BROKEN)
+        with pytest.raises(EncryptedFileError):
+            storage.reload()
+        assert storage == {"new": 1}
         storage.store()
         assert self.BROKEN in self.texts(tmp_path)
 

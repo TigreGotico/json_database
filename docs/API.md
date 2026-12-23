@@ -124,7 +124,15 @@ EncryptedJsonStorage(encrypt_key: str, path: str, disable_lock: bool = False)
 
 `json_database/__init__.py:155`
 
-Calls the parent `load_local`, then decrypts the loaded payload in-place.
+Replaces the content of the dict with the decrypted content of the file at
+`path`. When the file does not exist, nothing changes. When the file exists but
+does not decrypt, the method raises `EncryptedFileError`. This includes a cut
+file, an empty file, `{}`, a file that is not encrypted and a wrong key. The
+file and the content of the dict stay as they were. The constructor and
+`reload()` raise the same error.
+
+If `reload()` raises and you then call `store()`, the damaged file is kept as a
+`.corrupt` file. See [`JsonStorage.store`](#storepath-str--none---none).
 
 #### `store(path: str = None) -> None`
 
@@ -366,6 +374,7 @@ See [Search and Query](SEARCH.md) for all filter methods and their semantics.
 | `MatchError` | `ValueError` | `merge_item` or `replace_item` finds no match |
 | `DecryptionKeyError` | `KeyError` | Decryption fails (payload not raised by current code path) |
 | `EncryptionKeyError` | `KeyError` | Encryption fails (payload not raised by current code path) |
+| `EncryptedFileError` | `ValueError` | An encrypted file is damaged or not encrypted, or the key is wrong |
 
 ---
 
