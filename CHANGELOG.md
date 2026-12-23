@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.0.6a1](https://github.com/TigreGotico/json_database/tree/1.0.6a1) (2026-12-23)
+
+[Full Changelog](https://github.com/TigreGotico/json_database/compare/1.0.5a3...1.0.6a1)
+
+**Closed issues:**
+
+- A line separator character in a value makes the stored file unreadable [\#48](https://github.com/TigreGotico/json_database/issues/48)
+
+**Merged pull requests:**
+
+- fix: keep a store whose value holds a line separator [\#49](https://github.com/TigreGotico/json_database/pull/49) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [1.0.5a3](https://github.com/TigreGotico/json_database/tree/1.0.5a3) (2026-12-23)
 
 [Full Changelog](https://github.com/TigreGotico/json_database/compare/1.0.5a2...1.0.5a3)
