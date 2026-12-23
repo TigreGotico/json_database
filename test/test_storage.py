@@ -2,7 +2,10 @@
 
 import os
 import json
+import stat
+import threading
 import pytest
+import json_database
 from json_database import EncryptedJsonStorage, JsonDatabase, JsonStorage
 from json_database.exceptions import DatabaseNotCommitted, SessionError
 
@@ -609,6 +612,105 @@ class TestStoreAfterFailedLoad:
         storage["new"] = 1
         storage.store()
         assert dict(JsonStorage(str(path), disable_lock=True)) == {"new": 1}
+
+    @pytest.mark.parametrize("hard_links", [True, False])
+    def test_two_stores_in_one_clock_tick_keep_the_text(
+            self, tmp_path, monkeypatch, hard_links):
+        def no_links(src, dst):
+            raise PermissionError("no hard links here")
+        if not hard_links:
+            monkeypatch.setattr(os, "link", no_links)
+        monkeypatch.setattr(json_database, "time_ns", lambda: 42)
+        path = tmp_path / "store.json"
+        path.write_text(self.BROKEN)
+        first = JsonStorage(str(path), disable_lock=True)
+        second = JsonStorage(str(path), disable_lock=True)
+        first["n"] = 1
+        second["n"] = 2
+        first.store()
+        second.store()
+        assert self.BROKEN in self.texts(tmp_path)
+        assert json.loads(path.read_text()) == {"n": 2}
+
+    @pytest.mark.parametrize("hard_links", [True, False])
+    def test_store_saves_when_the_file_goes_before_it_is_kept(
+            self, tmp_path, monkeypatch, hard_links):
+        link = os.link
+        path = tmp_path / "store.json"
+
+        def link_after_remove(src, dst):
+            path.unlink()
+            if not hard_links:
+                raise PermissionError("no hard links here")
+            link(src, dst)
+        monkeypatch.setattr(os, "link", link_after_remove)
+        path.write_text(self.BROKEN)
+        storage = JsonStorage(str(path), disable_lock=True)
+        storage["new"] = 1
+        storage.store()
+        assert json.loads(path.read_text()) == {"new": 1}
+        assert list(tmp_path.iterdir()) == [path]
+
+    def test_store_during_a_good_reload_adds_no_file(self, tmp_path,
+                                                     monkeypatch):
+        path = tmp_path / "store.json"
+        path.write_text('{"token": "abc"}')
+        storage = JsonStorage(str(path), disable_lock=True)
+        load = json_database.load_commented_json
+        parsing, stored = threading.Event(), threading.Event()
+
+        def load_around_a_store(filename):
+            parsing.set()
+            assert stored.wait(10)
+            return load(filename)
+        monkeypatch.setattr(json_database, "load_commented_json",
+                            load_around_a_store)
+        reload = threading.Thread(target=storage.reload)
+        reload.start()
+        assert parsing.wait(10)
+        storage.store()
+        stored.set()
+        reload.join(10)
+        assert list(tmp_path.iterdir()) == [path]
+
+    def test_failed_directory_flush_does_not_keep_good_files(
+            self, tmp_path, monkeypatch):
+        fsync = os.fsync
+
+        def no_directory_fsync(fd):
+            if stat.S_ISDIR(os.fstat(fd).st_mode):
+                raise OSError("no directory fsync here")
+            fsync(fd)
+        path = tmp_path / "store.json"
+        path.write_text(self.BROKEN)
+        storage = JsonStorage(str(path), disable_lock=True)
+        monkeypatch.setattr(os, "fsync", no_directory_fsync)
+        for n in range(3):
+            storage["n"] = n
+            with pytest.raises(OSError, match="no directory fsync"):
+                storage.store()
+        kept, = tmp_path.glob("*.corrupt")
+        assert kept.read_text() == self.BROKEN
+        assert json.loads(path.read_text()) == {"n": 2}
+
+    @pytest.mark.parametrize("text", ["[1, 0]", "[]", '""'])
+    def test_store_keeps_a_non_object_that_loads_without_error(self, tmp_path,
+                                                               text):
+        path = tmp_path / "store.json"
+        path.write_text(text)
+        storage = JsonStorage(str(path), disable_lock=True)
+        storage.store()
+        assert text in [p.read_text() for p in tmp_path.glob("*.corrupt")]
+
+    def test_store_through_another_spelling_keeps_the_text(self, tmp_path,
+                                                           monkeypatch):
+        monkeypatch.chdir(tmp_path)
+        path = tmp_path / "store.json"
+        path.write_text(self.BROKEN)
+        storage = JsonStorage("store.json", disable_lock=True)
+        storage.store(str(path))
+        kept, = tmp_path.glob("*.corrupt")
+        assert kept.read_text() == self.BROKEN
 
     def test_store_after_good_load_adds_no_file(self, tmp_path):
         path = tmp_path / "store.json"
