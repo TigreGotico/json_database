@@ -514,6 +514,13 @@ class TestUncommentJson:
         result = uncomment_json(json_str)
         assert "indented comment" not in result
 
+    @pytest.mark.parametrize("newline", ["\n", "\r\n", "\r"])
+    def test_uncomment_every_newline_style(self, newline):
+        """Comment lines are removed for each newline a text file can use."""
+        from json_database.utils import uncomment_json
+        json_str = newline.join(["{", "  // one", '  "a": 1,', "  # two", '  "b": 2', "}", ""])
+        assert json.loads(uncomment_json(json_str)) == {"a": 1, "b": 2}
+
     def test_load_commented_json_file(self, tmp_path):
         """Test load_commented_json with actual file."""
         from json_database.utils import load_commented_json

@@ -307,6 +307,15 @@ class TestJsonStorage:
         storage2 = JsonStorage(temp_db_path, disable_lock=True)
         assert storage2 == special_data
 
+    @pytest.mark.parametrize("char", ["\x85", "\u2028", "\u2029"])
+    def test_line_separator_in_value_survives_reload(self, temp_db_path, char):
+        """A Unicode line separator in a value does not break the file."""
+        data = {"title": f"a{char}b", "comment": f"a{char}// b", "other": 1}
+        storage = JsonStorage(temp_db_path, disable_lock=True)
+        storage.update(data)
+        storage.store()
+        assert dict(JsonStorage(temp_db_path, disable_lock=True)) == data
+
     def test_numeric_types(self, temp_db_path):
         """Test storing various numeric types."""
         storage = JsonStorage(temp_db_path, disable_lock=True)
