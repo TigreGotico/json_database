@@ -55,13 +55,11 @@ assert len(key) == 16
 
 The dict is always plaintext in memory. Encryption happens only at `store()`:
 
-1. `store()` takes a snapshot of the plaintext dict.
-2. Encrypts it.
-3. Temporarily replaces the in-memory dict with the ciphertext.
-4. Calls `JsonStorage.store()` to write the ciphertext to disk.
-5. Restores the plaintext dict in memory.
+1. `store()` serialises the dict and encrypts the text.
+2. It writes the ciphertext to disk in the same way as `JsonStorage.store()`.
 
-`json_database/__init__.py:169-179`
+The ciphertext is never put in the dict. When the write fails, the dict still
+holds the plaintext, and you can call `store()` again.
 
 This means you can read and write the dict normally at any time; the encrypted
 representation never leaks into Python code that holds a reference to the object.

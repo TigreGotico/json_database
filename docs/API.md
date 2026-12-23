@@ -135,9 +135,9 @@ EncryptedJsonStorage(encrypt_key: str, path: str, disable_lock: bool = False)
 Replaces the content of the dict with the decrypted content of the file at
 `path`. When the file does not exist, nothing changes. When the file exists but
 does not decrypt, the method raises `EncryptedFileError`. This includes a cut
-file, an empty file, `{}`, a file that is not encrypted and a wrong key. The
-file and the content of the dict stay as they were. The constructor and
-`reload()` raise the same error.
+file, an empty file, `{}`, a file that is not encrypted, a wrong key and
+decrypted content that is not a JSON object. The file and the content of the
+dict stay as they were. The constructor and `reload()` raise the same error.
 
 If `reload()` raises and you then call `store()`, the damaged file is kept as a
 `.corrupt` file. See [`JsonStorage.store`](#storepath-str--none---none).
@@ -146,8 +146,9 @@ If `reload()` raises and you then call `store()`, the damaged file is kept as a
 
 `json_database/__init__.py:169`
 
-Encrypts the current plaintext dict, writes it, then restores the plaintext
-dict in memory. The file on disk always contains ciphertext.
+Writes the encrypted form of the dict to `self.path`. The `path` argument is
+ignored. The dict in memory stays plaintext, also when the write fails. The file
+on disk always contains ciphertext.
 
 ---
 

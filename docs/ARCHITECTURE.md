@@ -82,22 +82,20 @@ below.
 ```
 Construction
   └── load_local(path)
-        └── JsonStorage.load_local(path)   # loads ciphertext JSON blob
-              └── decrypt_from_json(key, blob)
-                    ├── unhexlify ciphertext, tag, nonce
-                    ├── AES.new(key, GCM, nonce).decrypt_and_verify(...)
-                    └── zlib.decompress(plaintext)
-              └── dict.update(self, plaintext)
+        ├── load_commented_json(path)          # reads ciphertext JSON blob
+        ├── decrypt_from_json(key, blob)
+        │     ├── unhexlify ciphertext, tag, nonce
+        │     ├── AES.new(key, GCM, nonce).decrypt_and_verify(...)
+        │     └── zlib.decompress(plaintext)
+        └── dict.clear(self); dict.update(self, plaintext)
 
-store(path)
-  ├── snapshot plaintext = dict(self)
-  ├── encrypt_as_json(key, plaintext)
-  │     ├── zlib.compress(json.dumps(plaintext))
-  │     ├── AES.new(key, GCM).encrypt_and_digest(compressed)
-  │     └── json.dumps({"ciphertext": hex, "tag": hex, "nonce": hex})
-  ├── dict.clear(self); dict.update(self, ciphertext_blob)
-  ├── JsonStorage.store(path)              # writes ciphertext JSON
-  └── dict.clear(self); dict.update(self, plaintext)  # restore
+store(path)                                    # path is ignored
+  └── JsonStorage.store()
+        ├── encrypt_as_json(key, dict(self))
+        │     ├── zlib.compress(json.dumps(plaintext))
+        │     ├── AES.new(key, GCM).encrypt_and_digest(compressed)
+        │     └── json.dumps({"ciphertext": hex, "tag": hex, "nonce": hex})
+        └── write ciphertext JSON to self.path
 ```
 
 ## Data Flow: JsonDatabase
