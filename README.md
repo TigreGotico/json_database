@@ -1,198 +1,71 @@
-# Json Database
+# json_database
+<!-- agent-hint
+covers: what the library does, how to install it, and one example
+source: json_database/__init__.py, pyproject.toml
+generated: no
+verify: python3 -c 'import re,sys,ast,subprocess,tempfile;f="README.md";t=open(f).read();b=re.findall("```python\n(.*?)```(?:\n\n```text\n(.*?)```)?",t,re.S);I=lambda c:exec(compile(ast.Module([n for n in ast.parse(c).body if isinstance(n,(ast.Import,ast.ImportFrom))],[]),f,"exec"));[I(c) for c,o in b];sys.exit(not any(o for c,o in b) or any(subprocess.run([sys.executable,"-c",c],capture_output=True,text=True,cwd=tempfile.mkdtemp()).stdout!=o for c,o in b if o))'
+see: docs/index.md
+-->
 
-Python dict based database with persistence and search capabilities
-
-For those times when you need something simple and sql is overkill
-
-
-## Features
-
-- pure python
-- save and load from file
-- search recursively by key and key/value pairs
-- fuzzy search
-- supports arbitrary objects
-- supports comments in saved files
+`json_database` is a Python `dict` that you save to a JSON file, and a list of records that you can search.
+Use it for a small program that does not need a database server.
 
 ## Install
 
 ```bash
-pip install json_database
+uv pip install --prerelease=allow json_database
+uv pip install --prerelease=allow 'json_database[crypto]'   # with encryption
 ```
 
-
-## 📡 HiveMind Integration
-
-This project includes a native [hivemind-plugin-manager](https://github.com/JarbasHiveMind/hivemind-plugin-manager) integration, providing seamless interoperability with the HiveMind ecosystem.
-- **Database Plugin**: Provides `hivemind-json-db-plugin` allowing to use JSON-based storage for client credentials and permissions
-  
-## 🐍 Usage
-
-
-### JsonStorage
-
-Sometimes you need persistent dicts that you can save and load from file
+## Quickstart
 
 ```python
-from json_database import JsonStorage
-from os.path import exists
+from json_database import JsonStorage, JsonDatabase
+from json_database.search import Query
 
-save_path = "my_dict.conf"
+with JsonStorage("config.json") as config:
+    config["port"] = 5432
+print(JsonStorage("config.json"))
 
-my_config = JsonStorage(save_path)
+with JsonDatabase("users", "users.jsondb") as db:
+    db.add_item({"name": "Alice", "role": "admin"})
+    db.add_item({"name": "Bob", "role": "user"})
 
-my_config["lang"] = "pt"
-my_config["secondary_lang"] = "en"
-my_config["email"] = "jarbasai@mailfence.com"
-
-# my_config is a python dict
-assert isinstance(my_config, dict)
-
-# save to file
-my_config.store()
-
-my_config["lang"] = "pt-pt"
-
-# revert to previous saved file
-my_config.reload()
-assert my_config["lang"] == "pt"
-
-# clear all fields
-my_config.clear()
-assert my_config == {}
-
-# load from a specific path
-my_config.load_local(save_path)
-assert my_config == JsonStorage(save_path)
-
-# delete stored file
-my_config.remove()
-assert not exists(save_path)
-
-# keep working with dict in memory
-print(my_config)
+print(db.search_by_value("role", "admin"))
+print(Query(db).equal("role", "user").build())
 ```
 
-### JsonDatabase
-
-Ever wanted to search a dict?
-
-Let's create a dummy database with users
-
-```python
-from json_database import JsonDatabase
-
-db_path = "users.db"
-
-with JsonDatabase("users", db_path) as db:
-    # add some users to the database
-
-    for user in [
-        {"name": "bob", "age": 12},
-        {"name": "bobby"},
-        {"name": ["joe", "jony"]},
-        {"name": "john"},
-        {"name": "jones", "age": 35},
-        {"name": "joey", "birthday": "may 12"}]:
-        db.add_item(user)
-        
-    # pretty print database contents
-    db.print()
-
-
-# auto saved when used with context manager
-# db.commit()
-
-
-```
-         
-search entries by key
-
-```python
-from json_database import JsonDatabase
-
-db_path = "users.db"
-
-db = JsonDatabase("users", db_path) # load db created in previous example
-
-# search by exact key match
-users_with_defined_age = db.search_by_key("age")
-
-for user in users_with_defined_age:
-    print(user["name"], user["age"])
-    
-# fuzzy search
-users = db.search_by_key("birth", fuzzy=True)
-for user, conf in users:
-    print("matched with confidence", conf)
-    print(user["name"], user["birthday"])
+```text
+{'port': 5432}
+[{'name': 'Alice', 'role': 'admin'}]
+[{'name': 'Bob', 'role': 'user'}]
 ```
 
-search by key value pair
+The `with` block saves the file when it ends, also when it ends with an error.
 
-```python
-# search by key/value pair
-users_12years_old = db.search_by_value("age", 12)
+## Limits
 
-for user in users_12years_old:
-    assert user["age"] == 12
+- The lock covers one load or one save. Two processes that change one file can lose a change.
+- When a plain file does not parse, the library logs an error and starts empty. A later save keeps the
+  old file beside the new one, with a name that ends in `.corrupt`. A damaged encrypted file raises
+  `EncryptedFileError`.
+- An encryption key has 16 characters. An older copy of an encrypted file loads with no error: see
+  [Encryption](docs/ENCRYPTION.md#a-changed-file).
 
-# fuzzy search
-jon_users = db.search_by_value("name", "jon", fuzzy=True)
-for user, conf in jon_users:
-    print(user["name"])
-    print("matched with confidence", conf)
-    # NOTE that one of the users has a list instead of a string in the name, it also matches
-```
+## Documentation
 
-updating an existing entry
+| Page | What you get there |
+| :--- | :--- |
+| [Index](docs/index.md) | The reading order. |
+| [Installation](docs/INSTALL.md) | Python versions, dependencies and the extras. |
+| [Quick start](docs/QUICKSTART.md) | Storage, records, search and save. |
+| [Search and query](docs/SEARCH.md) | Each search method and filter. |
+| [Encryption](docs/ENCRYPTION.md) | What the encrypted storage does and does not protect. |
+| [XDG paths](docs/XDG.md) | Files in the standard user directories. |
+| [API reference](docs/API.md) | Each class and method. |
+| [Architecture](docs/ARCHITECTURE.md) | How a save and a search work. |
+| [Development](docs/DEVELOPMENT.md) | Tests and CI workflows. |
 
-```python
-# get database item
-item = {"name": "bobby"}
+## License
 
-item_id = db.get_item_id(item)
-
-if item_id >= 0:
-    new_item = {"name": "don't call me bobby"}
-    db.update_item(item_id, new_item)
-else:
-    print("item not found in database")
-
-# clear changes since last commit
-db.reset()
-```
-
-You can save arbitrary objects to the database
-
-```python
-from json_database import JsonDatabase
-
-db = JsonDatabase("users", "~/databases/users.json")
-
-
-class User:
-    def __init__(self, email, key=None, data=None):
-        self.email = email
-        self.secret_key = key
-        self.data = data
-
-user1 = User("first@mail.net", data={"name": "jonas", "birthday": "12 May"})
-user2 = User("second@mail.net", "secret", data={"name": ["joe", "jony"], "age": 12})
-
-# objects will be "jsonified" here, they will no longer be User objects
-# if you need them to be a specific class use some ORM lib instead (SQLAlchemy is great)
-db.add_item(user1)
-db.add_item(user2)
-
-# search entries with non empty key
-print(db.search_by_key("secret_key"))
-
-# search in user provided data
-print(db.search_by_key("birth", fuzzy=True))
-
-# search entries with a certain value
-print(db.search_by_value("age", 12))
-print(db.search_by_value("name", "jon", fuzzy=True))
-
-```
+[MIT](LICENSE).
