@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.0.7a1](https://github.com/TigreGotico/json_database/tree/1.0.7a1) (2026-12-23)
+
+[Full Changelog](https://github.com/TigreGotico/json_database/compare/1.0.6a1...1.0.7a1)
+
+**Closed issues:**
+
+- store\(\) destroys a file that did not load [\#50](https://github.com/TigreGotico/json_database/issues/50)
+
+**Merged pull requests:**
+
+- fix: keep the old file when a store follows a failed load [\#53](https://github.com/TigreGotico/json_database/pull/53) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [1.0.6a1](https://github.com/TigreGotico/json_database/tree/1.0.6a1) (2026-12-23)
 
 [Full Changelog](https://github.com/TigreGotico/json_database/compare/1.0.5a3...1.0.6a1)
