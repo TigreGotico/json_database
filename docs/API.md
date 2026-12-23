@@ -3,7 +3,7 @@
 covers: each class, method, exception and helper function
 source: json_database/__init__.py, json_database/utils.py, json_database/exceptions.py
 generated: no
-verify: python3 -c 'import re,sys,ast,inspect,json_database as J,json_database.utils as U;t=open("docs/API.md").read();E=lambda x:(ast.unparse(x) if x is not None else None);V=dict(vars(J));P=lambda s:(lambda f:(f.name,[(a.arg,eval(E(d),V) if d is not None else inspect._empty) for a,d in zip(f.args.args,[None]*(len(f.args.args)-len(f.args.defaults))+f.args.defaults)]))(ast.parse("def "+s+": pass").body[0]);G=lambda o:[(k,p.default) for k,p in inspect.signature(o).parameters.items() if k!="self"];F=lambda n:getattr(J,n,None) or getattr(U,n);D=[(F(P(s)[0]),P(s)[1]) for s in re.findall(r"```python\n(\w+\([^`]*?\)(?: -> [^\n]+)?)\n```",t)]+[(getattr(getattr(J,c),P(s)[0]),P(s)[1]) for c,b in re.findall(r"^## (\w+)\n(.*?)(?=^## )",t,re.M|re.S) if hasattr(J,c) for s in re.findall(r"^#### `(\w+\(.*)`$",b,re.M)];S=[(n,b) for n,b in re.findall(r"^\| `(\w+)` \| `(\w+Error)` \|",t,re.M)];import json_database.exceptions as X;sys.exit(len(D)<25 or len(S)<6 or any(G(o)!=s for o,s in D) or any(getattr(X,n).__base__.__name__!=b for n,b in S))'
+verify: python3 -c 'import re,sys,ast,inspect,json_database as J,json_database.utils as U;t=open("docs/API.md").read();E=lambda x:(ast.unparse(x) if x is not None else None);V=dict(vars(J));P=lambda s:(lambda f:(f.name,[(a.arg,eval(E(d),V) if d is not None else inspect._empty) for a,d in zip(f.args.args,[None]*(len(f.args.args)-len(f.args.defaults))+f.args.defaults)]))(ast.parse("def "+s+": pass").body[0]);G=lambda o:[(k,p.default) for k,p in inspect.signature(o).parameters.items() if k!="self"];F=lambda n:getattr(J,n,None) or getattr(U,n);D=[(F(P(s)[0]),P(s)[1]) for s in re.findall(r"```python\n(\w+\([^`]*?\)(?: -> [^\n]+)?)\n```",t)]+[(getattr(getattr(J,c),P(s)[0]),P(s)[1]) for c,b in re.findall(r"^## (\w+)\n(.*?)(?=^## )",t,re.M|re.S) if hasattr(J,c) for s in re.findall(r"^#### `(\w+\(.*)`$",b,re.M)];S=[(n,b) for n,b in re.findall(r"^\| `(\w+)` \| `(\w+Error)` \|",t,re.M)];import json_database.exceptions as X,subprocess,tempfile;R=re.findall(r"```python\n(from [^`]*?)```\n\n```text\n(.*?)```",t,re.S);sys.exit(not R or any(subprocess.run([sys.executable,"-c",c],capture_output=True,text=True,cwd=tempfile.mkdtemp()).stdout!=o for c,o in R) or len(D)<25 or len(S)<6 or any(G(o)!=s for o,s in D) or any(getattr(X,n).__base__.__name__!=b for n,b in S))'
 see: ARCHITECTURE.md
 -->
 
@@ -341,9 +341,18 @@ narrowed by chaining filter methods. Each method mutates `self.result` and
 returns `self`.
 
 ```python
+from json_database import JsonDatabase
 from json_database.search import Query
 
-results = Query(db).equal("status", "active").above("score", 50).build()
+db = JsonDatabase("tasks", path="tasks.json")
+db.add_item({"status": "active", "score": 80})
+db.add_item({"status": "active", "score": 20})
+db.add_item({"status": "done", "score": 90})
+print(Query(db).equal("status", "active").above("score", 50).build())
+```
+
+```text
+[{'status': 'active', 'score': 80}]
 ```
 
 See [Search and Query](SEARCH.md) for all filter methods and their semantics.
