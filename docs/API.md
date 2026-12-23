@@ -1,4 +1,11 @@
 # API Reference
+<!-- agent-hint
+covers: each class, method, exception and helper function
+source: json_database/__init__.py, json_database/utils.py, json_database/exceptions.py
+generated: no
+verify: python3 -c 'import re,sys,ast,inspect,json_database as J,json_database.utils as U;t=open("docs/API.md").read();E=lambda x:(ast.unparse(x) if x is not None else None);V=dict(vars(J));P=lambda s:(lambda f:(f.name,[(a.arg,eval(E(d),V) if d is not None else inspect._empty) for a,d in zip(f.args.args,[None]*(len(f.args.args)-len(f.args.defaults))+f.args.defaults)]))(ast.parse("def "+s+": pass").body[0]);G=lambda o:[(k,p.default) for k,p in inspect.signature(o).parameters.items() if k!="self"];F=lambda n:getattr(J,n,None) or getattr(U,n);D=[(F(P(s)[0]),P(s)[1]) for s in re.findall(r"```python\n(\w+\([^`]*?\)(?: -> [^\n]+)?)\n```",t)]+[(getattr(getattr(J,c),P(s)[0]),P(s)[1]) for c,b in re.findall(r"^## (\w+)\n(.*?)(?=^## )",t,re.M|re.S) if hasattr(J,c) for s in re.findall(r"^#### `(\w+\(.*)`$",b,re.M)];S=[(n,b) for n,b in re.findall(r"^\| `(\w+)` \| `(\w+Error)` \|",t,re.M)];import json_database.exceptions as X,subprocess,tempfile;R=re.findall(r"```python\n(from [^`]*?)```\n\n```text\n(.*?)```",t,re.S);sys.exit(not R or any(subprocess.run([sys.executable,"-c",c],capture_output=True,text=True,cwd=tempfile.mkdtemp()).stdout!=o for c,o in R) or len(D)<25 or len(S)<6 or any(G(o)!=s for o,s in D) or any(getattr(X,n).__base__.__name__!=b for n,b in S))'
+see: ARCHITECTURE.md
+-->
 
 All public symbols are importable from `json_database` unless noted otherwise.
 
@@ -6,7 +13,7 @@ All public symbols are importable from `json_database` unless noted otherwise.
 
 ## JsonStorage
 
-`json_database/__init__.py:23`
+`json_database/__init__.py`
 
 A `dict` subclass that persists its contents to a JSON file on disk.
 
@@ -32,7 +39,7 @@ threads and OS processes.
 
 #### `load_local(path: str) -> None`
 
-`json_database/__init__.py:54`
+`json_database/__init__.py`
 
 Replaces the content of the dict with the content of the file at `path`.
 Supports commented JSON (lines starting with `//` or `#` are ignored). When the
@@ -46,14 +53,14 @@ number, is a failed load: the dict loses its content, and most such files raise
 
 #### `reload() -> None`
 
-`json_database/__init__.py:80`
+`json_database/__init__.py`
 
 Reloads from `self.path`. Raises `DatabaseNotCommitted` if the file does not
 exist.
 
 #### `store(path: str = None) -> None`
 
-`json_database/__init__.py:86`
+`json_database/__init__.py`
 
 Serialises the dict to JSON and writes it to `path` (defaults to `self.path`).
 Creates parent directories if they are missing. Writes with `indent=4` and
@@ -83,13 +90,13 @@ tokens in plain text. Delete it when you no longer need it.
 
 #### `remove() -> None`
 
-`json_database/__init__.py:101`
+`json_database/__init__.py`
 
 Deletes the file at `self.path`. No-op if the file does not exist.
 
 #### `merge(conf: dict, merge_lists=True, skip_empty=True, no_dupes=True, new_only=False) -> JsonStorage`
 
-`json_database/__init__.py:106`
+`json_database/__init__.py`
 
 Recursively merges `conf` into this dict. Returns `self`. See
 [`merge_dict`](#merge_dict) for parameter semantics.
@@ -103,16 +110,16 @@ if `store()` fails.
 
 ## EncryptedJsonStorage
 
-`json_database/__init__.py:124`
+`json_database/__init__.py`
 
-Extends `JsonStorage`. Data is encrypted with AES-256-GCM before being written
-to disk and decrypted transparently on load. In memory the dict is always
-plaintext.
+Extends `JsonStorage`. Data is encrypted with AES-GCM before being written to
+disk. With 16 ASCII characters the key has 16 bytes, so the cipher is AES-128.
+Data is read back and decrypted on load. In memory the dict is plaintext.
 
-> **Warning:** Keys longer than 16 bytes are silently truncated to 16 bytes
-> inside `encrypt_as_json` and `decrypt_from_json` (`json_database/crypto.py:44`).
-> This happens after the `AssertionError` guard in the constructor, so passing a
-> 32-byte key does not raise an error — only the first 16 bytes are used.
+> **Warning:** The constructor raises `AssertionError` for a key that does not
+> have 16 characters. The functions `encrypt_as_json` and `decrypt_from_json` in
+> `json_database/crypto.py` do not: they cut a longer key to 16 characters with
+> no message.
 
 ### Constructor
 
@@ -122,7 +129,7 @@ EncryptedJsonStorage(encrypt_key: str, path: str, disable_lock: bool = False)
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `encrypt_key` | `str` | required | Encryption key. Must be exactly 16 bytes (raises `AssertionError` otherwise). |
+| `encrypt_key` | `str` | required | Encryption key. Must have exactly 16 characters (raises `AssertionError` otherwise). |
 | `path` | `str` | required | Path to the encrypted JSON file. |
 | `disable_lock` | `bool` | `False` | Passed to `JsonStorage`. |
 
@@ -130,7 +137,7 @@ EncryptedJsonStorage(encrypt_key: str, path: str, disable_lock: bool = False)
 
 #### `load_local(path: str) -> None`
 
-`json_database/__init__.py:155`
+`json_database/__init__.py`
 
 Replaces the content of the dict with the decrypted content of the file at
 `path`. When the file does not exist, nothing changes. When the file exists but
@@ -144,7 +151,7 @@ If `reload()` raises and you then call `store()`, the damaged file is kept as a
 
 #### `store(path: str = None) -> None`
 
-`json_database/__init__.py:169`
+`json_database/__init__.py`
 
 Writes the encrypted form of the dict to `self.path`. The `path` argument is
 ignored. The dict in memory stays plaintext, also when the write fails. The file
@@ -154,13 +161,14 @@ on disk always contains ciphertext.
 
 ## JsonDatabase
 
-`json_database/__init__.py:182`
+`json_database/__init__.py`
 
 A searchable list-of-records database backed by a `JsonStorage`. Records are
 stored as a JSON array under a named key inside the file.
 
 > **Note:** Item IDs are stable list indices. `remove_item` tombstones the
-> slot (`None`) rather than shifting subsequent IDs, so an ID obtained from
+> slot (it writes the dict `{"__json_database_tombstone__": true}`) rather than
+> shifting subsequent IDs, so an ID obtained from
 > `add_item` or `get_item_id` remains valid for the lifetime of the database
 > file. Tombstoned slots are invisible to iteration, search, `__contains__`,
 > and `__len__`; accessing one raises `InvalidItemID`.
@@ -182,97 +190,99 @@ JsonDatabase(name: str, path: str = None, disable_lock: bool = False, extension:
 
 | Operation | Behaviour |
 |---|---|
-| `len(db)` | Count of live (non-tombstoned) records — `json_database/__init__.py:239` |
-| `db[item_id]` | Fetch live record by stable integer index; also accepts a string that can be cast to `int`; raises `InvalidItemID` for tombstoned slots — `json_database/__init__.py:241` |
-| `db[item_id] = value` | Replace record at index (calls `update_item`); raises `InvalidItemID` if index is out of range — `json_database/__init__.py:256` |
-| `item in db` | Exact equality check across all records (including tombstone slots, which are `None` and never equal a user item) |
-| `iter(db)` | Yields only live (non-`None`) records in index order — `json_database/__init__.py:262` |
-| `repr(db)` | JSON-serialisable string of all live records |
+| `len(db)` | Count of live (non-tombstoned) records — `json_database/__init__.py` |
+| `db[item_id]` | Fetch live record by stable integer index; also accepts a string that can be cast to `int`, or a record that is in the database; raises `InvalidItemID` for tombstoned slots — `json_database/__init__.py` |
+| `db[item_id] = value` | Replace record at index (calls `update_item`); raises `InvalidItemID` if index is out of range — `json_database/__init__.py` |
+| `item in db` | Exact equality check across all slots, tombstone slots included |
+| `iter(db)` | Yields only live records in index order. It skips tombstones and `None` — `json_database/__init__.py` |
+| `repr(db)` | String of the dict that holds the record list, tombstone slots included |
 
 ### CRUD Methods
 
 #### `add_item(value, allow_duplicates: bool = False) -> int`
 
-`json_database/__init__.py:290`
+`json_database/__init__.py`
 
 Adds `value` to the database. Objects are serialised via `jsonify_recursively`
-before storage. Returns the new length of the database.
+before storage. Returns the item ID of the record, which is its index.
 
 If `allow_duplicates=False` (default) and an exact match already exists, returns
 the existing item's ID instead of adding a duplicate.
 
 #### `update_item(item_id: int, new_item) -> None`
 
-`json_database/__init__.py:357`
+`json_database/__init__.py`
 
-Replaces the record at `item_id` with `new_item`.
+Replaces the record at `item_id` with `new_item`. It does not check for a
+tombstone: `db[item_id] = new_item` does, and raises `InvalidItemID`.
 
 #### `remove_item(item_id: int)`
 
-`json_database/__init__.py:362`
+`json_database/__init__.py`
 
-Tombstones the slot at `item_id` by setting it to `None`. The slot is retained
+Tombstones the slot at `item_id` by writing a marker dict. The slot is retained
 so that all higher item IDs remain stable. Raises `InvalidItemID` if `item_id`
 is out of range. The removed entry becomes invisible to `__iter__`, `__len__`,
-`search_by_key`, `search_by_value`, and `__contains__`; accessing it via
+`search_by_key` and `search_by_value`; accessing it via
 `db[item_id]` raises `InvalidItemID`.
 
 #### `get_item_id(item) -> int`
 
-`json_database/__init__.py:351`
+`json_database/__init__.py`
 
 Returns the index of `item` using exact equality, or `-1` if not found.
 
 #### `match_item(value, match_strategy=None) -> list`
 
-`json_database/__init__.py:300`
+`json_database/__init__.py`
 
 Returns a list of `(item, index)` tuples for all exact matches. `match_strategy`
-is accepted but currently unused; only exact equality is implemented.
+is accepted but unused; only exact equality is implemented.
 
 #### `merge_item(value, item_id=None, match_strategy=None, merge_strategy=None) -> None`
 
-`json_database/__init__.py:322`
+`json_database/__init__.py`
 
 Finds the matching item and merges `value` into it using `merge_dict`. Raises
 `MatchError` if no match is found and `item_id` is not provided. `merge_strategy`
-is accepted but currently unused.
+is accepted but unused.
 
 #### `replace_item(value, item_id=None, match_strategy=None) -> None`
 
-`json_database/__init__.py:340`
+`json_database/__init__.py`
 
 Finds the matching item and replaces it entirely with `value`. Raises `MatchError`
 if no match and no `item_id`.
 
 #### `append(value) -> int`
 
-`json_database/__init__.py:285`
+`json_database/__init__.py`
 
-Unconditionally appends `value` (serialised). Returns the new length. Prefer
+Unconditionally appends `value` (serialised). Returns the item ID. Prefer
 `add_item` for duplicate control.
 
 ### Persistence
 
 #### `commit() -> None`
 
-`json_database/__init__.py:272`
+`json_database/__init__.py`
 
 Writes the database to disk via `JsonStorage.store()`. Must be called explicitly
 when not using the context manager.
 
 #### `reset() -> None`
 
-`json_database/__init__.py:278`
+`json_database/__init__.py`
 
 Discards in-memory changes by reloading from disk. Raises `DatabaseNotCommitted`
 if the file does not exist.
 
 #### `print() -> None`
 
-`json_database/__init__.py:281`
+`json_database/__init__.py`
 
-Pretty-prints all records to stdout.
+Pretty-prints the dict that holds the record list to stdout, tombstone slots
+included.
 
 #### Context manager
 
@@ -283,32 +293,35 @@ on failure.
 
 #### `search_by_key(key: str, fuzzy: bool = False, thresh: float = 0.7, include_empty: bool = False) -> list`
 
-`json_database/__init__.py:373`
+`json_database/__init__.py`
 
-Iterates only live (non-tombstoned) records and returns those containing `key`.
+Iterates only live (non-tombstoned) records and returns those containing `key`,
+at any depth. The result is the dict that holds the key, which can be inside a record.
 
 - Exact mode: returns a list of dicts (the records that contain the key).
-- Fuzzy mode: returns a list of `(record, score)` tuples sorted by descending score.
+- Fuzzy mode: returns a list of `(record, score)` tuples in record order. Only the
+  matches inside one record are sorted by score.
 
 #### `search_by_value(key: str, value, fuzzy: bool = False, thresh: float = 0.7) -> list`
 
-`json_database/__init__.py:384`
+`json_database/__init__.py`
 
 Iterates only live (non-tombstoned) records and returns those where `key == value`.
 
 - Exact mode: returns a list of matching records.
-- Fuzzy mode: returns a list of `(record, score)` tuples sorted by descending score.
+- Fuzzy mode: returns a list of `(record, score)` tuples in record order. Only the
+  matches inside one record are sorted by score.
 
 ---
 
 ## XDG Variants
 
-All XDG classes resolve their storage path from environment variables at
-construction time. See [XDG Paths](XDG.md) for full details.
+All XDG classes read the environment variables when Python imports
+`json_database`. A later change of a variable has no effect. See [XDG Paths](XDG.md) for full details.
 
 ### JsonStorageXDG
 
-`json_database/__init__.py:398`
+`json_database/__init__.py`
 
 ```python
 JsonStorageXDG(name: str, xdg_folder=xdg_cache_home(), disable_lock=False,
@@ -320,7 +333,7 @@ Default path: `~/.cache/json_database/{name}.json`.
 
 ### EncryptedJsonStorageXDG
 
-`json_database/__init__.py:418`
+`json_database/__init__.py`
 
 ```python
 EncryptedJsonStorageXDG(encrypt_key: str, name: str, xdg_folder=xdg_data_home(),
@@ -331,7 +344,7 @@ Default path: `~/.local/share/json_database/{name}.ejson`.
 
 ### JsonDatabaseXDG
 
-`json_database/__init__.py:434`
+`json_database/__init__.py`
 
 ```python
 JsonDatabaseXDG(name: str, xdg_folder=xdg_data_home(), disable_lock=False,
@@ -342,7 +355,7 @@ Default path: `~/.local/share/json_database/{name}.jsondb`.
 
 ### JsonConfigXDG
 
-`json_database/__init__.py:453`
+`json_database/__init__.py`
 
 ```python
 JsonConfigXDG(name: str, xdg_folder=xdg_config_home(), disable_lock=False,
@@ -355,16 +368,25 @@ Default path: `~/.config/json_database/{name}.json`.
 
 ## Query
 
-`json_database/search.py:5`
+`json_database/search.py`
 
 Fluent filter builder. Initialised from a `JsonDatabase` (or a single dict) and
 narrowed by chaining filter methods. Each method mutates `self.result` and
 returns `self`.
 
 ```python
+from json_database import JsonDatabase
 from json_database.search import Query
 
-results = Query(db).equal("status", "active").above("score", 50).build()
+db = JsonDatabase("tasks", path="tasks.json")
+db.add_item({"status": "active", "score": 80})
+db.add_item({"status": "active", "score": 20})
+db.add_item({"status": "done", "score": 90})
+print(Query(db).equal("status", "active").above("score", 50).build())
+```
+
+```text
+[{'status': 'active', 'score': 80}]
 ```
 
 See [Search and Query](SEARCH.md) for all filter methods and their semantics.
@@ -396,7 +418,7 @@ but considered internal API.
 
 ### `merge_dict`
 
-`json_database/utils.py:76`
+`json_database/utils.py`
 
 ```python
 merge_dict(base: dict, delta: dict, merge_lists=True, skip_empty=True,
@@ -414,7 +436,7 @@ Recursively merges `delta` into `base`. Returns `base`.
 
 ### `fuzzy_match`
 
-`json_database/utils.py:38`
+`json_database/utils.py`
 
 ```python
 fuzzy_match(x: str, against: str) -> float
@@ -424,7 +446,7 @@ Returns a similarity ratio in `[0.0, 1.0]` using `difflib.SequenceMatcher`.
 
 ### `match_one`
 
-`json_database/utils.py:47`
+`json_database/utils.py`
 
 ```python
 match_one(query: str, choices: list | dict) -> tuple[str, float]
@@ -434,7 +456,7 @@ Returns `(best_match, score)` from `choices` using `fuzzy_match`.
 
 ### `load_commented_json`
 
-`json_database/utils.py:110`
+`json_database/utils.py`
 
 ```python
 load_commented_json(filename: str) -> object
@@ -444,7 +466,7 @@ Loads a JSON file, stripping lines that start with `//` or `#`.
 
 ### `jsonify_recursively`
 
-`json_database/utils.py:321`
+`json_database/utils.py`
 
 ```python
 jsonify_recursively(thing) -> dict | list | scalar
@@ -455,14 +477,14 @@ Converts arbitrary Python objects to JSON-serialisable structures by calling
 
 ### `get_key_recursively` / `get_key_recursively_fuzzy`
 
-`json_database/utils.py:182`, `json_database/utils.py:215`
+`json_database/utils.py`, `json_database/utils.py`
 
 Traverse nested dicts and lists to find all dicts that contain a given key.
 The fuzzy variant returns `(dict, score)` tuples sorted by descending score.
 
 ### `get_value_recursively` / `get_value_recursively_fuzzy`
 
-`json_database/utils.py:251`, `json_database/utils.py:283`
+`json_database/utils.py`, `json_database/utils.py`
 
 Same traversal as above, but also checks that `key == target_value`. Fuzzy
 variant matches on string similarity.
@@ -471,8 +493,11 @@ variant matches on string similarity.
 
 ## DummyLock
 
-`json_database/utils.py:5`
+`json_database/utils.py`
 
 A lock that does nothing. Used when `disable_lock=True` is passed to any
 storage constructor. Implements the same interface as `combo_lock.ComboLock`
 (`acquire`, `release`, `__enter__`, `__exit__`).
+
+---
+[← Prev](XDG.md) · [Home](index.md) · [Next →](ARCHITECTURE.md)

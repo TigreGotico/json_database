@@ -1,112 +1,91 @@
 # Encryption
+<!-- agent-hint
+covers: what EncryptedJsonStorage writes, what key it takes and what it does not protect
+source: json_database/crypto.py, json_database/__init__.py:EncryptedJsonStorage
+generated: no
+verify: python3 -c 'import re,sys,ast,subprocess,tempfile;f="docs/ENCRYPTION.md";t=open(f).read();b=re.findall("```python\n(.*?)```(?:\n\n```text\n(.*?)```)?",t,re.S);I=lambda c:exec(compile(ast.Module([n for n in ast.parse(c).body if isinstance(n,(ast.Import,ast.ImportFrom))],[]),f,"exec"));[I(c) for c,o in b];sys.exit(not any(o for c,o in b) or any(subprocess.run([sys.executable,"-c",c],capture_output=True,text=True,cwd=tempfile.mkdtemp()).stdout!=o for c,o in b if o))'
+see: XDG.md
+-->
 
-## Overview
+`EncryptedJsonStorage` keeps the dict in plain form in memory and writes it encrypted with AES-GCM.
+It needs the [`crypto` extra](INSTALL.md).
 
-`EncryptedJsonStorage` and `EncryptedJsonStorageXDG` store data encrypted on
-disk using AES-256-GCM (Galois/Counter Mode). The payload is also zlib-compressed
-before encryption, so large datasets benefit from reduced file sizes.
-
-The encryption layer is implemented in `json_database/crypto.py`.
-
-## Algorithm Details
-
-| Property | Value |
-|---|---|
-| Algorithm | AES-GCM |
-| Key length | 16 bytes (128-bit) |
-| Nonce | Random, generated per write by `AES.new` |
-| Authentication tag | 16 bytes (GCM standard) |
-| Pre-encryption compression | `zlib.compress` |
-| Post-decryption decompression | `zlib.decompress` |
-
-The on-disk format is a JSON object with three hex-encoded fields:
-
-```json
-{
-    "ciphertext": "<hex>",
-    "tag":        "<hex>",
-    "nonce":      "<hex>"
-}
-```
-
-The nonce is randomly generated each time `store()` is called, so every write
-produces a different ciphertext even if the plaintext is unchanged.
-
-## Key Rules
-
-> **Warning:** Keys longer than 16 bytes are silently truncated.
-> `encrypt_as_json` and `decrypt_from_json` slice the key to 16 bytes before
-> use (`json_database/crypto.py:44-45`). The `EncryptedJsonStorage` constructor
-> enforces `len(encrypt_key) == 16` with an `AssertionError`, but if you call
-> the crypto functions directly this guard is absent.
-
-- Use exactly 16 bytes (128-bit key).
-- The key must be a `str`; it is encoded to `bytes` as UTF-8 internally.
-- Keep your key out of source code. Read it from an environment variable or a
-  secrets manager.
+## Example
 
 ```python
-import os
-key = os.environ["APP_SECRET_KEY"]  # must be exactly 16 bytes when encoded UTF-8
-assert len(key) == 16
-```
+import json, os
+from json_database import EncryptedJsonStorage
 
-## In-Memory Behaviour
-
-The dict is always plaintext in memory. Encryption happens only at `store()`:
-
-1. `store()` serialises the dict and encrypts the text.
-2. It writes the ciphertext to disk in the same way as `JsonStorage.store()`.
-
-The ciphertext is never put in the dict. When the write fails, the dict still
-holds the plaintext, and you can call `store()` again.
-
-This means you can read and write the dict normally at any time; the encrypted
-representation never leaks into Python code that holds a reference to the object.
-
-## Loading
-
-On construction, `load_local` reads the JSON ciphertext blob, decrypts it and
-fills the dict with the plaintext. A file that does not exist gives an empty
-dict. A file that exists but does not decrypt raises `EncryptedFileError`, and
-the file stays as it was.
-
-## Web Crypto Compatibility
-
-`decrypt_from_json` has a compatibility path for payloads produced by browser
-Web Crypto API, where the authentication tag is appended to the ciphertext
-rather than stored separately. If the `"tag"` field is absent, the last 16 bytes
-of `ciphertext` are treated as the tag. `json_database/crypto.py:58-60`
-
-## XDG Variant
-
-`EncryptedJsonStorageXDG` stores the encrypted file in
-`~/.local/share/json_database/{name}.ejson` by default (XDG data home).
-
-```python
-from json_database import EncryptedJsonStorageXDG
-
-key = "1234567890123456"
-store = EncryptedJsonStorageXDG(key, "credentials")
-# path: ~/.local/share/json_database/credentials.ejson
-
-store["token"] = "abc123"
+os.environ["APP_KEY"] = "1234567890123456"   # only for this example: set it outside the program
+key = os.environ["APP_KEY"]                  # 16 characters
+store = EncryptedJsonStorage(key, "secrets.ejson")
+store["api_key"] = "abc123"
 store.store()
+
+with open("secrets.ejson") as f:
+    print(sorted(json.load(f)))
+print(EncryptedJsonStorage(key, "secrets.ejson")["api_key"])
+
+try:
+    EncryptedJsonStorage("x" * 16, "secrets.ejson")
+except ValueError as error:
+    print(type(error).__name__)
 ```
 
-The `.ejson` extension distinguishes encrypted files from plain `.json` files
-in the same directory.
+```text
+['ciphertext', 'nonce', 'tag']
+abc123
+EncryptedFileError
+```
 
-## Dependency
+## What is on disk
 
-Encryption requires either `pycryptodomex` (preferred) or `pycryptodome`.
-If neither is installed, `encrypt()` and `decrypt()` raise `ImportError`.
-See [Installation](INSTALL.md#optional-encryption-dependency).
+The JSON data is compressed with zlib, then encrypted. The file holds three hex strings.
+Each save uses a random nonce.
 
-## What Encryption Does NOT Protect Against
+A payload with no `tag` field is also accepted: its last 16 bytes of `ciphertext` are the tag. The Web Crypto API of a
+browser writes the tag in that place, so the library can read what a browser encrypted, if the text was compressed with
+zlib first.
 
-- **Key exposure.** If an attacker obtains the key, all data is readable.
-- **Metadata.** File name, size, and modification time are visible on disk.
-- **Memory.** The plaintext dict lives in process memory unprotected.
-- **Integrity of the key itself.** There is no key derivation, stretching, or
-  salt; the raw key bytes are passed directly to AES. Use a high-entropy key.
+## A changed file
+
+**A load that works does not prove that the file is recent.** A damaged or changed file raises an error, but a deleted
+file or an older copy does not.
+
+| File | Result of the load |
+| :--- | :--- |
+| Wrong key, or a changed value in the payload | `EncryptedFileError` |
+| `ciphertext` or `nonce` missing, or `{}` | `EncryptedFileError` |
+| Cut off, empty, or not JSON | `EncryptedFileError` |
+| No file | **An empty dict**, with no message. |
+| An older copy of the file | **The old data**, with no message. |
+
+`EncryptedFileError` is a `ValueError`. After the error, the file and the dict stay as they were. If you then call
+`store()`, the library keeps the damaged file under [another name](API.md#storepath-str--none---none).
+
+A person who can write the file can thus delete your data or put old data back, without the key. If an empty dict is
+not a valid state for your program, check for it after the load, before you save.
+
+## The key
+
+- Keep the key out of the source code. Read it from an environment variable or a secrets manager, as in the example.
+- The class needs a `str` of 16 characters, else it raises `AssertionError`.
+- With 16 ASCII characters, the key has 16 bytes and the cipher is **AES-128**.
+- The library does not derive or stretch the key. The bytes of the string are the AES key. Use random characters.
+- The functions in `json_database.crypto` cut a longer key to 16 characters with no message.
+
+## What it does not protect
+
+- A person with the key can read and change the file.
+- A person who can write the file can delete it or replace it with an older copy. See [a changed file](#a-changed-file).
+- The file name, size and modification time are visible. The size depends on the content.
+- The data in memory is plain.
+
+## Limits
+
+- `store(path)` ignores `path`. It writes to the path of the object.
+
+`EncryptedJsonStorageXDG(key, name)` writes to `<XDG data home>/json_database/<name>.ejson`.
+
+---
+[← Prev](SEARCH.md) · [Home](index.md) · [Next →](XDG.md)

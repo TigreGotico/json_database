@@ -4,6 +4,9 @@ from difflib import SequenceMatcher
 from functools import lru_cache
 
 _COMMENT_RE = re.compile(r'^\s*(//|#)')
+# str.splitlines() also splits at characters such as U+2028, which are legal
+# inside a JSON string.
+_NEWLINE_RE = re.compile(r'\r\n?|\n')
 
 
 class DummyLock:
@@ -154,7 +157,7 @@ def uncomment_json(commented_json_str):
     Returns:
         str: uncommented, legal JSON
     """
-    lines = commented_json_str.splitlines()
+    lines = _NEWLINE_RE.split(commented_json_str)
     return "\n".join(line for line in lines if not _COMMENT_RE.match(line))
 
 
