@@ -40,6 +40,10 @@ file does not exist, nothing changes. When the file cannot be read or parsed,
 the error is logged and nothing is raised. The dict keeps the content that it
 had. For a new instance, that is an empty dict.
 
+The file must hold a JSON object. Other JSON, such as a list, `null` or a
+number, is a failed load: the dict loses its content, and most such files raise
+`TypeError` or `IndexError`. `[]`, `""` and some lists of numbers raise nothing.
+
 #### `reload() -> None`
 
 `json_database/__init__.py:80`
@@ -55,23 +59,27 @@ Serialises the dict to JSON and writes it to `path` (defaults to `self.path`).
 Creates parent directories if they are missing. Writes with `indent=4` and
 `ensure_ascii=False`.
 
-When this instance could not load the file at `path`, `store()` renames the old
-file before it writes the new one. The old file gets the name
+When the last load of the file at `path` by this instance failed, `store()`
+keeps the old file beside the new one. The old file gets the name
 `<path>.<timestamp>.corrupt`, for example
-`settings.json.1797958504123456789.corrupt`. It keeps its owner and its mode. A
-warning in the log gives the name.
+`settings.json.1797958504123456789.corrupt`. When `path` is a symbolic link, the
+old file is beside the target of the link. It keeps its owner, its mode and its
+modification time. The timestamp in the name is the time of the `store()`, in
+nanoseconds. A warning in the log gives the name.
 
 To get the old data back:
 
 1. Stop the program that uses the file.
-2. Correct the `.corrupt` file. The `Error loading json` entry in the log is
-   followed by the line and column of the mistake.
+2. Correct the `.corrupt` file. The entry after `Error loading json` in the log
+   gives the error. For a JSON mistake, it has a line and a column. Comment lines
+   are not counted, so add the number of comment lines above the mistake. The
+   mistake can also be at the end of the line before that position.
 3. Give the file its original name again. This replaces the file that was written
    after the failed load.
 4. Start the program.
 
-The library never reads or deletes a `.corrupt` file. Delete it when you no
-longer need it.
+The library never reads or deletes a `.corrupt` file. It can hold passwords or
+tokens in plain text. Delete it when you no longer need it.
 
 #### `remove() -> None`
 
