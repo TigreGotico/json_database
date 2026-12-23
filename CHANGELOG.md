@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.8a1](https://github.com/TigreGotico/json_database/tree/1.0.8a1) (2026-12-23)
+
+[Full Changelog](https://github.com/TigreGotico/json_database/compare/1.0.7a1...1.0.8a1)
+
+**Merged pull requests:**
+
+- fix: raise when an encrypted file is damaged [\#55](https://github.com/TigreGotico/json_database/pull/55) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [1.0.7a1](https://github.com/TigreGotico/json_database/tree/1.0.7a1) (2026-12-23)
 
 [Full Changelog](https://github.com/TigreGotico/json_database/compare/1.0.6a1...1.0.7a1)
