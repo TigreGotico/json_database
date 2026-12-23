@@ -49,15 +49,15 @@ zlib first.
 
 ## A changed file
 
-**A load that works does not prove that the file is recent.** A damaged or changed file raises an error, but a deleted
-file or an older copy does not.
+**A load that works does not prove that the file is recent.** A damaged file, or a changed `ciphertext`, `tag` or
+`nonce`, raises an error, but a deleted file or an older copy does not.
 
 | File | Result of the load |
 | :--- | :--- |
 | Wrong key, or a changed value in the payload | `EncryptedFileError` |
 | `ciphertext` or `nonce` missing, or `{}` | `EncryptedFileError` |
 | Cut off, empty, or not JSON | `EncryptedFileError` |
-| No file | **An empty dict**, with no message. |
+| No file, for a new object | **An empty dict**, with no message. |
 | An older copy of the file | **The old data**, with no message. |
 
 `EncryptedFileError` is a `ValueError`. After the error, the file and the dict stay as they were. If you then call
