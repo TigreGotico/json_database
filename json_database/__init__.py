@@ -5,6 +5,7 @@ from os import makedirs, remove
 from os.path import expanduser, isdir, dirname, exists, isfile, join
 from pprint import pprint
 from tempfile import gettempdir, mkstemp
+from time import time_ns
 
 from combo_lock import ComboLock
 
@@ -80,6 +81,9 @@ class JsonStorage(dict):
         else:
             self.lock = ComboLock(lock_path)
         self.path = path
+        # real paths of files that exist but did not load; store() keeps
+        # their text
+        self._unread_paths = set()
         if self.path:
             self.load_local(self.path)
 
@@ -93,6 +97,7 @@ class JsonStorage(dict):
         with self.lock:
             path = expanduser(path)
             if exists(path) and isfile(path):
+                real_path = os.path.realpath(path)
                 # Parse into a scratch dict first. Only replace the current
                 # in-memory contents once parsing succeeds: a concurrent
                 # writer can leave the file transiently truncated/invalid
@@ -103,9 +108,14 @@ class JsonStorage(dict):
                 try:
                     config = load_commented_json(path)
                 except Exception as e:
+                    self._unread_paths.add(real_path)
                     LOG.error("Error loading json '{}'".format(path))
                     LOG.error(repr(e))
                     return
+                if isinstance(config, dict):
+                    self._unread_paths.discard(real_path)
+                else:
+                    self._unread_paths.add(real_path)
                 self.clear()
                 for key in config:
                     self[key] = config[key]
@@ -126,6 +136,9 @@ class JsonStorage(dict):
     def store(self, path=None):
         """
             store the json db locally.
+
+            If the last load of the file failed, the file that is on disk is
+            kept beside the new one as ``<path>.<time in ns>.corrupt``.
         """
         with self.lock:
             path = path or self.path
@@ -138,8 +151,7 @@ class JsonStorage(dict):
             self._atomic_write(path, json.dumps(self, indent=4,
                                                 ensure_ascii=False))
 
-    @staticmethod
-    def _atomic_write(path, data):
+    def _atomic_write(self, path, data):
         """Replace the file at ``path`` with ``data`` in one step.
 
         Writing directly into the destination truncates it before the new
@@ -152,6 +164,9 @@ class JsonStorage(dict):
         The temporary file sits beside the destination until the replace,
         so a store needs room for both copies. On a full partition even a
         write that makes the file smaller can now fail.
+
+        When the last load of the destination failed, the previous file
+        stays beside the new one. See ``_keep_old_file``.
         """
         # Follow the symlink and replace what it points at. os.replace on
         # the link would put a regular file where the link was, quietly
@@ -180,7 +195,12 @@ class JsonStorage(dict):
                     # owns it out. Only root can give a file away; for any
                     # other user the owner cannot change anyway.
                     os.chown(tmp_path, stat.st_uid, stat.st_gid)
+                if real_path in self._unread_paths:
+                    self._keep_old_file(real_path)
             os.replace(tmp_path, real_path)
+            # before the directory flush, which can fail: the file at
+            # real_path is good from here on
+            self._unread_paths.discard(real_path)
         except BaseException:
             if exists(tmp_path):
                 remove(tmp_path)
@@ -193,6 +213,46 @@ class JsonStorage(dict):
                 os.fsync(dir_fd)
             finally:
                 os.close(dir_fd)
+
+    @staticmethod
+    def _keep_old_file(real_path):
+        """Give the file the extra name ``<real_path>.<time in ns>.corrupt``.
+
+        A name that is taken is never reused. Without a lock, another store
+        can take the same name or remove the file at any point.
+        """
+        stamp = time_ns()
+        while True:
+            kept_path = f"{real_path}.{stamp}.corrupt"
+            try:
+                # a second name for the same file: the destination never
+                # goes missing, and owner and mode stay
+                os.link(real_path, kept_path)
+                break
+            except FileExistsError:
+                stamp += 1
+            except FileNotFoundError:
+                return
+            except OSError:
+                # FAT and some network shares have no hard links. A rename
+                # can replace a kept file, so claim the name first.
+                try:
+                    os.close(os.open(kept_path, os.O_CREAT | os.O_EXCL,
+                                     0o600))
+                except FileExistsError:
+                    stamp += 1
+                    continue
+                try:
+                    os.replace(real_path, kept_path)
+                    break
+                except FileNotFoundError:
+                    remove(kept_path)
+                    return
+                except OSError:
+                    remove(kept_path)
+                    raise
+        LOG.warning(f"'{real_path}' did not load, its old content is kept "
+                    f"in '{kept_path}'")
 
     def remove(self):
         with self.lock:
