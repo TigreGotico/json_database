@@ -46,9 +46,10 @@ The `with` block saves the file when it ends, also when it ends with an error.
 ## Limits
 
 - The lock covers one load or one save. Two processes that change one file can lose a change.
-- When a file does not parse, the library logs an error and starts empty. A later save writes the
-  new content to that path. Copy the file first if you need the old content.
-- An encryption key has 16 characters. A cut or replaced encrypted file can load with no error: see
+- When a plain file does not parse, the library logs an error and starts empty. A later save keeps the
+  old file beside the new one, with a name that ends in `.corrupt`. A damaged encrypted file raises
+  `EncryptedFileError`.
+- An encryption key has 16 characters. An older copy of an encrypted file loads with no error: see
   [Encryption](docs/ENCRYPTION.md#a-changed-file).
 
 ## Documentation

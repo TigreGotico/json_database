@@ -11,7 +11,7 @@ from combo_lock import ComboLock
 
 from json_database.crypto import decrypt_from_json, encrypt_as_json
 from json_database.exceptions import InvalidItemID, DatabaseNotCommitted, \
-    SessionError, MatchError
+    SessionError, MatchError, EncryptedFileError
 from json_database.utils import DummyLock, load_commented_json, merge_dict, \
     jsonify_recursively, get_key_recursively, get_key_recursively_fuzzy, \
     get_value_recursively_fuzzy, get_value_recursively
@@ -148,8 +148,11 @@ class JsonStorage(dict):
             path = expanduser(path)
             if dirname(path) and not isdir(dirname(path)):
                 makedirs(dirname(path), exist_ok=True)
-            self._atomic_write(path, json.dumps(self, indent=4,
-                                                ensure_ascii=False))
+            self._atomic_write(path, self._to_json())
+
+    def _to_json(self):
+        """Return the text that store() writes."""
+        return json.dumps(self, indent=4, ensure_ascii=False)
 
     def _atomic_write(self, path, data):
         """Replace the file at ``path`` with ``data`` in one step.
@@ -291,6 +294,7 @@ class EncryptedJsonStorage(JsonStorage):
 
     Raises:
         AssertionError: If encrypt_key is not exactly 16 bytes
+        EncryptedFileError: If the file exists but does not decrypt
 
     Example:
         key = "1234567890123456"  # 16 bytes
@@ -314,25 +318,45 @@ class EncryptedJsonStorage(JsonStorage):
 
             Args:
                 path (str): file to load
+
+            Raises:
+                EncryptedFileError: the file is damaged or the key is wrong.
+                    The file and the content of self do not change.
         """
-        super().load_local(path)
-        # decrypt after load
-        if self:
-            decrypted = json.loads(decrypt_from_json(self.encrypt_key, dict(self)))
+        with self.lock:
+            path = expanduser(path)
+            if not isfile(path):
+                LOG.debug("Json '{}' not defined, skipping".format(path))
+                return
+            real_path = os.path.realpath(path)
+            try:
+                decrypted = json.loads(decrypt_from_json(
+                    self.encrypt_key, load_commented_json(path)))
+                if not isinstance(decrypted, dict):
+                    raise TypeError("the content is not a JSON object")
+            except Exception as e:
+                self._unread_paths.add(real_path)
+                if isinstance(e, (OSError, ImportError, MemoryError)):
+                    # these say nothing about the content of the file
+                    raise
+                raise EncryptedFileError(
+                    f"'{path}' did not decrypt, the file is damaged or the "
+                    f"key is wrong: {e!r}") from e
             self.clear()
             self.update(decrypted)
+            self._unread_paths.discard(real_path)
 
     def store(self, path=None):
         """
-            store the json db locally.
+            store the json db locally, encrypted. The path argument is
+            ignored, the file is always self.path.
         """
-        decrypted = dict(self)
-        encrypted = json.loads(encrypt_as_json(self.encrypt_key, decrypted))
-        self.clear()
-        self.merge(encrypted)  # encrypt before storage
         super().store()
-        self.clear()
-        self.update(decrypted)  # keep it decrypted in memory
+
+    def _to_json(self):
+        """Return the encrypted text. The content of self stays plain."""
+        encrypted = json.loads(encrypt_as_json(self.encrypt_key, dict(self)))
+        return json.dumps(encrypted, indent=4)
 
 
 class JsonDatabase(dict):

@@ -29,13 +29,13 @@ print(EncryptedJsonStorage(key, "secrets.ejson")["api_key"])
 try:
     EncryptedJsonStorage("x" * 16, "secrets.ejson")
 except ValueError as error:
-    print(error)
+    print(type(error).__name__)
 ```
 
 ```text
 ['ciphertext', 'nonce', 'tag']
 abc123
-MAC check failed
+EncryptedFileError
 ```
 
 ## What is on disk
@@ -49,16 +49,19 @@ zlib first.
 
 ## A changed file
 
-**A load that works does not prove that the file is complete or recent.** Only a changed `ciphertext`, `tag` or `nonce`
-value is found.
+**A load that works does not prove that the file is recent.** A damaged file, or a changed `ciphertext`, `tag` or
+`nonce`, raises an error, but a deleted file or an older copy does not.
 
 | File | Result of the load |
 | :--- | :--- |
-| Wrong key, or a changed value in the payload | `ValueError` |
-| `ciphertext` or `nonce` missing | `KeyError` |
-| Cut off, empty, or not JSON | **An empty dict.** The library writes an error to the log and raises nothing. |
-| `{}` | **An empty dict**, with no message. |
+| Wrong key, or a changed value in the payload | `EncryptedFileError` |
+| `ciphertext` or `nonce` missing, or `{}` | `EncryptedFileError` |
+| Cut off, empty, or not JSON | `EncryptedFileError` |
+| No file, for a new object | **An empty dict**, with no message. |
 | An older copy of the file | **The old data**, with no message. |
+
+`EncryptedFileError` is a `ValueError`. After the error, the file and the dict stay as they were. If you then call
+`store()`, the library keeps the damaged file under [another name](API.md#storepath-str--none---none).
 
 A person who can write the file can thus delete your data or put old data back, without the key. If an empty dict is
 not a valid state for your program, check for it after the load, before you save.
@@ -74,14 +77,13 @@ not a valid state for your program, check for it after the load, before you save
 ## What it does not protect
 
 - A person with the key can read and change the file.
-- A person who can write the file can empty it or replace it with an older copy. See [a changed file](#a-changed-file).
+- A person who can write the file can delete it or replace it with an older copy. See [a changed file](#a-changed-file).
 - The file name, size and modification time are visible. The size depends on the content.
 - The data in memory is plain.
 
 ## Limits
 
 - `store(path)` ignores `path`. It writes to the path of the object.
-- If a save fails, the dict in memory keeps the encrypted form. Make the object again.
 
 `EncryptedJsonStorageXDG(key, name)` writes to `<XDG data home>/json_database/<name>.ejson`.
 
