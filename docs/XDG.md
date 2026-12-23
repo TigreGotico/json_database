@@ -1,172 +1,57 @@
-# XDG Base Directory Support
+# XDG paths
+<!-- agent-hint
+covers: where the XDG classes put their files and when they read the environment
+source: json_database/__init__.py, json_database/xdg_utils.py
+generated: no
+verify: python3 -c 'import re,sys,ast,subprocess,tempfile;f="docs/XDG.md";t=open(f).read();b=re.findall("```python\n(.*?)```(?:\n\n```text\n(.*?)```)?",t,re.S);I=lambda c:exec(compile(ast.Module([n for n in ast.parse(c).body if isinstance(n,(ast.Import,ast.ImportFrom))],[]),f,"exec"));[I(c) for c,o in b];sys.exit(not any(o for c,o in b) or any(subprocess.run([sys.executable,"-c",c],capture_output=True,text=True,cwd=tempfile.mkdtemp()).stdout!=o for c,o in b if o))'
+see: API.md
+-->
 
-## What is XDG?
+The XDG classes put a file in a standard user directory, from a name only.
 
-The [XDG Base Directory Specification](https://specifications.freedesktop.org/basedir-spec/basedir-spec-latest.html)
-is a standard for where Linux applications should store their files. It lets
-users and system administrators control storage locations via environment
-variables instead of hard-coded paths like `~/.myapp`.
+## Example
 
-| Directory type | Default path | Environment variable |
-|---|---|---|
-| User cache | `~/.cache` | `XDG_CACHE_HOME` |
-| User config | `~/.config` | `XDG_CONFIG_HOME` |
-| User data | `~/.local/share` | `XDG_DATA_HOME` |
-| User state | `~/.local/state` | `XDG_STATE_HOME` |
-| Runtime | _(not set by default)_ | `XDG_RUNTIME_DIR` |
-
-## Path Resolution
-
-All XDG classes in `json_database` resolve their storage path at construction
-time. The path has the form:
-
-```
-{xdg_dir}/{subfolder}/{name}.{extension}
-```
-
-Where `xdg_dir` is read from the appropriate environment variable (falling back
-to the default if the variable is unset, empty, or contains a relative path).
-
-This resolution is done by helper functions in `json_database/xdg_utils.py`,
-which implement the full spec including the requirement to ignore relative paths
-in environment variables.
-
-## XDG Classes
-
-### JsonStorageXDG
-
-`json_database/__init__.py:385`
-
-Persistent dict stored in the XDG **cache** directory. Use for data that can be
-safely deleted (e.g. session tokens, temporary application state).
+Set the variables **before** you import `json_database`.
 
 ```python
-from json_database import JsonStorageXDG
+import os, tempfile
 
-# Default: ~/.cache/json_database/session.json
-store = JsonStorageXDG("session")
+base = tempfile.mkdtemp()
+for name in ("CACHE", "CONFIG", "DATA"):
+    os.environ[f"XDG_{name}_HOME"] = os.path.join(base, name.lower())
 
-# Custom XDG folder
-store = JsonStorageXDG("session", xdg_folder="/mnt/fast_cache")
+from json_database import JsonStorageXDG, JsonConfigXDG, JsonDatabaseXDG
 
-# Custom subfolder (avoids collisions with other packages)
-store = JsonStorageXDG("session", subfolder="myapp")
-# path: ~/.cache/myapp/session.json
-
-# Custom extension
-store = JsonStorageXDG("session", extension="cache")
-# path: ~/.cache/json_database/session.cache
+for store in (JsonStorageXDG("session"), JsonConfigXDG("myapp"), JsonDatabaseXDG("users")):
+    path = store.db.path if isinstance(store, JsonDatabaseXDG) else store.path
+    print(os.path.relpath(path, base))
 ```
 
-**Constructor:**
-
-```python
-JsonStorageXDG(name, xdg_folder=xdg_cache_home(), disable_lock=False,
-               subfolder="json_database", extension="json")
+```text
+cache/json_database/session.json
+config/json_database/myapp.json
+data/json_database/users.jsondb
 ```
 
-### JsonConfigXDG
+## Classes
 
-`json_database/__init__.py:440`
+| Class | Variable | Default directory | Extension |
+| :--- | :--- | :--- | :--- |
+| `JsonStorageXDG(name)` | `XDG_CACHE_HOME` | `~/.cache` | `json` |
+| `JsonConfigXDG(name)` | `XDG_CONFIG_HOME` | `~/.config` | `json` |
+| `JsonDatabaseXDG(name)` | `XDG_DATA_HOME` | `~/.local/share` | `jsondb` |
+| `EncryptedJsonStorageXDG(key, name)` | `XDG_DATA_HOME` | `~/.local/share` | `ejson` |
 
-Persistent dict stored in the XDG **config** directory. Use for user
-preferences and settings.
+`JsonStorageXDG` is for cache data. A user or a cleanup program can delete the cache directory at any time. For data that
+you must keep, use `JsonDatabaseXDG`, `EncryptedJsonStorageXDG` or `JsonConfigXDG`.
 
-```python
-from json_database import JsonConfigXDG
+The path is `<directory>/<subfolder>/<name>.<extension>`, with `subfolder="json_database"`.
+Each class takes `xdg_folder`, `subfolder` and `extension` to change these parts.
 
-# Default: ~/.config/json_database/myapp.json
-config = JsonConfigXDG("myapp")
-config["theme"] = "dark"
-config.store()
-```
+The default of `xdg_folder` is set when Python imports `json_database`. A later change of a variable has no effect.
+A variable that is empty or holds a relative path is ignored.
 
-**Constructor:**
+`json_database.xdg_utils` has the functions that read the variables at each call, for example `xdg_data_home()`.
 
-```python
-JsonConfigXDG(name, xdg_folder=xdg_config_home(), disable_lock=False,
-              subfolder="json_database", extension="json")
-```
-
-### JsonDatabaseXDG
-
-`json_database/__init__.py:421`
-
-Searchable list-of-records database stored in the XDG **data** directory.
-Use for persistent application data.
-
-```python
-from json_database import JsonDatabaseXDG
-
-# Default: ~/.local/share/json_database/users.jsondb
-db = JsonDatabaseXDG("users")
-db.add_item({"id": 1, "username": "alice"})
-db.commit()
-```
-
-**Constructor:**
-
-```python
-JsonDatabaseXDG(name, xdg_folder=xdg_data_home(), disable_lock=False,
-                subfolder="json_database", extension="jsondb")
-```
-
-### EncryptedJsonStorageXDG
-
-`json_database/__init__.py:405`
-
-Encrypted persistent dict stored in the XDG **data** directory. Use for
-sensitive data such as API keys or credentials.
-
-```python
-from json_database import EncryptedJsonStorageXDG
-
-key = "1234567890123456"
-
-# Default: ~/.local/share/json_database/secrets.ejson
-store = EncryptedJsonStorageXDG(key, "secrets")
-store["api_key"] = "sk-abc"
-store.store()
-```
-
-**Constructor:**
-
-```python
-EncryptedJsonStorageXDG(encrypt_key, name, xdg_folder=xdg_data_home(),
-                        disable_lock=False, subfolder="json_database",
-                        extension="ejson")
-```
-
-## Overriding Paths via Environment Variables
-
-Set the relevant environment variable before starting your application:
-
-```bash
-export XDG_DATA_HOME=/mnt/external/data
-export XDG_CONFIG_HOME=/etc/myapp
-```
-
-`json_database` will then use the overridden paths automatically. The variables
-are read at the time each XDG class is instantiated, not at import time (the
-module-level `XDG_*` constants in `xdg_utils.py` are legacy aliases and are set
-at import time — prefer calling the functions directly).
-
-## XDG Helper Functions
-
-`json_database/xdg_utils.py`
-
-These are the underlying path resolution functions. They return `pathlib.Path`
-objects.
-
-| Function | Returns | Default |
-|---|---|---|
-| `xdg_cache_home()` | `Path` | `~/.cache` |
-| `xdg_config_home()` | `Path` | `~/.config` |
-| `xdg_data_home()` | `Path` | `~/.local/share` |
-| `xdg_state_home()` | `Path` | `~/.local/state` |
-| `xdg_runtime_dir()` | `Path \| None` | `None` if `XDG_RUNTIME_DIR` unset |
-| `xdg_config_dirs()` | `List[Path]` | `[/etc/xdg]` |
-| `xdg_data_dirs()` | `List[Path]` | `[/usr/local/share, /usr/share]` |
-
-All functions silently fall back to the default if the corresponding environment
-variable contains a relative path, as required by the spec.
+---
+[← Prev](ENCRYPTION.md) · [Home](index.md) · [Next →](API.md)

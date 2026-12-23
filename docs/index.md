@@ -1,36 +1,43 @@
-# json_database
+# json_database documentation
+<!-- agent-hint
+covers: the reading order of the docs and one line for each page
+source: docs/
+generated: no
+verify: diff <(ls docs/*.md | grep -v index.md | xargs -n1 basename | sort) <(grep -o '([A-Za-z0-9_-]*\.md)' docs/index.md | tr -d '()' | sort -u) && python3 -c 'import re,sys,ast,subprocess,tempfile;f="docs/index.md";t=open(f).read();b=re.findall("```python\n(.*?)```(?:\n\n```text\n(.*?)```)?",t,re.S);I=lambda c:exec(compile(ast.Module([n for n in ast.parse(c).body if isinstance(n,(ast.Import,ast.ImportFrom))],[]),f,"exec"));[I(c) for c,o in b];sys.exit(not any(o for c,o in b) or any(subprocess.run([sys.executable,"-c",c],capture_output=True,text=True,cwd=tempfile.mkdtemp()).stdout!=o for c,o in b if o))'
+see: ../README.md
+-->
 
-Searchable, persistent Python dict database backed by JSON files.
+`json_database` keeps a Python `dict` or a list of records in a JSON file.
 
-## Overview
+It has **one required dependency**, `combo_lock`.
 
-`json_database` provides two complementary abstractions built on plain Python dicts:
+## Quickstart
 
-- **JsonStorage** — a `dict` subclass that transparently loads from and saves to a JSON file, with optional file locking for concurrent access.
-- **JsonDatabase** — a list-of-records database on top of `JsonStorage` that supports CRUD operations, recursive search by key or value, and a fluent `Query` builder for complex filtering.
+```bash
+uv pip install --prerelease=allow json_database
+```
 
-Both abstractions have XDG-compliant variants that resolve paths according to the [XDG Base Directory Specification](https://specifications.freedesktop.org/basedir-spec/basedir-spec-latest.html). An `EncryptedJsonStorage` variant wraps AES-256-GCM encryption around the plain storage layer.
+```python
+from json_database import JsonStorage
 
-## Key Classes
+with JsonStorage("config.json") as config:
+    config["port"] = 5432
+print(JsonStorage("config.json"))
+```
 
-| Class | Purpose | Source |
-|---|---|---|
-| `JsonStorage` | Persistent dict backed by a JSON file | `json_database/__init__.py:23` |
-| `EncryptedJsonStorage` | AES-GCM encrypted variant of JsonStorage | `json_database/__init__.py:124` |
-| `JsonDatabase` | Searchable list-of-records database | `json_database/__init__.py:182` |
-| `JsonStorageXDG` | JsonStorage placed in XDG cache dir | `json_database/__init__.py:398` |
-| `EncryptedJsonStorageXDG` | EncryptedJsonStorage in XDG data dir | `json_database/__init__.py:418` |
-| `JsonDatabaseXDG` | JsonDatabase placed in XDG data dir | `json_database/__init__.py:434` |
-| `JsonConfigXDG` | JsonStorage placed in XDG config dir | `json_database/__init__.py:453` |
-| `Query` | Fluent filter builder for JsonDatabase | `json_database/search.py:5` |
+```text
+{'port': 5432}
+```
 
-## Contents
+## Pages
 
-- [Installation](INSTALL.md)
-- [Quick Start](QUICKSTART.md)
-- [API Reference](API.md)
-- [Encryption](ENCRYPTION.md)
-- [XDG Paths](XDG.md)
-- [Search and Query](SEARCH.md)
-- [Development](DEVELOPMENT.md)
-- [Architecture](ARCHITECTURE.md)
+| Page | What you get there |
+| :--- | :--- |
+| [Installation](INSTALL.md) | Python versions, dependencies and the extras. |
+| [Quick start](QUICKSTART.md) | Storage, records, search and save. |
+| [Search and query](SEARCH.md) | Each search method and filter. |
+| [Encryption](ENCRYPTION.md) | What the encrypted storage does and does not protect. |
+| [XDG paths](XDG.md) | Files in the standard user directories. |
+| [API reference](API.md) | Each class and method. |
+| [Architecture](ARCHITECTURE.md) | How a save and a search work. |
+| [Development](DEVELOPMENT.md) | Tests and CI workflows. |
