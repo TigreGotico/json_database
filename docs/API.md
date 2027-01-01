@@ -133,6 +133,17 @@ EncryptedJsonStorage(encrypt_key: str, path: str, disable_lock: bool = False)
 | `path` | `str` | required | Path to the encrypted JSON file. |
 | `disable_lock` | `bool` | `False` | Passed to `JsonStorage`. |
 
+### Inherited Methods
+
+#### `store(path: str = None) -> None`
+
+`json_database/__init__.py`
+
+Writes the encrypted form of the dict to `path` (defaults to `self.path`), as
+[`JsonStorage.store`](#storepath-str--none---none) does. The dict in memory
+stays plaintext, also when the write fails. The file on disk always contains
+ciphertext.
+
 ### Overridden Methods
 
 #### `load_local(path: str) -> None`
@@ -148,14 +159,6 @@ dict stay as they were. The constructor and `reload()` raise the same error.
 
 If `reload()` raises and you then call `store()`, the damaged file is kept as a
 `.corrupt` file. See [`JsonStorage.store`](#storepath-str--none---none).
-
-#### `store(path: str = None) -> None`
-
-`json_database/__init__.py`
-
-Writes the encrypted form of the dict to `self.path`. The `path` argument is
-ignored. The dict in memory stays plaintext, also when the write fails. The file
-on disk always contains ciphertext.
 
 ---
 

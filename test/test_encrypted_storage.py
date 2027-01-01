@@ -381,8 +381,6 @@ class TestEncryptedJsonStorage:
         finally:
             os.chmod(test_file, 0o644)
 
-    @pytest.mark.xfail(strict=True, raises=AssertionError,
-                       reason="json_database#52")
     def test_store_writes_to_the_given_path(self, tmp_path, encryption_key):
         """store(path) writes the encrypted data to path."""
         path = tmp_path / "store.ejson"
@@ -397,8 +395,6 @@ class TestEncryptedJsonStorage:
         assert EncryptedJsonStorage(encryption_key, str(other),
                                     disable_lock=True) == {"key": "value"}
 
-    @pytest.mark.xfail(strict=True, raises=AssertionError,
-                       reason="json_database#52")
     def test_store_leaves_the_constructor_path_untouched(self, tmp_path,
                                                          encryption_key):
         """store(path) does not rewrite the file of the constructor."""

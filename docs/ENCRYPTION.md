@@ -8,7 +8,8 @@ see: XDG.md
 -->
 
 `EncryptedJsonStorage` keeps the dict in plain form in memory and writes it encrypted with AES-GCM.
-It needs the [`crypto` extra](INSTALL.md).
+It needs the [`crypto` extra](INSTALL.md). `EncryptedJsonStorageXDG(key, name)` writes to
+`<XDG data home>/json_database/<name>.ejson`.
 
 ## Example
 
@@ -80,12 +81,6 @@ not a valid state for your program, check for it after the load, before you save
 - A person who can write the file can delete it or replace it with an older copy. See [a changed file](#a-changed-file).
 - The file name, size and modification time are visible. The size depends on the content.
 - The data in memory is plain.
-
-## Limits
-
-- `store(path)` ignores `path`. It writes to the path of the object.
-
-`EncryptedJsonStorageXDG(key, name)` writes to `<XDG data home>/json_database/<name>.ejson`.
 
 ---
 [← Prev](SEARCH.md) · [Home](index.md) · [Next →](XDG.md)
