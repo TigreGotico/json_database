@@ -153,7 +153,7 @@ writes contains ciphertext.
 
 Replaces the content of the dict with the decrypted content of the file at
 `path`. When the file does not exist, nothing changes. When the file exists but
-does not decrypt, the method raises `EncryptedFileError`. This includes a cut
+cannot be loaded, the method raises `EncryptedFileError`. This includes a cut
 file, an empty file, `{}`, a file that is not encrypted, a wrong key and
 decrypted content that is not a JSON object. The file and the content of the
 dict stay as they were. The constructor and `reload()` raise the same error.
