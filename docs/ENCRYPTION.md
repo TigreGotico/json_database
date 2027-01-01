@@ -11,6 +11,9 @@ see: XDG.md
 It needs the [`crypto` extra](INSTALL.md). `EncryptedJsonStorageXDG(key, name)` writes to
 `<XDG data home>/json_database/<name>.ejson`.
 
+`store(path)` writes to `path`, or to the constructor path when `path` is omitted.
+A relative path is resolved against the current working directory.
+
 ## Example
 
 ```python
@@ -62,7 +65,8 @@ zlib first.
 | An older copy of the file | **The old data**, with no message. |
 
 `EncryptedFileError` is a `ValueError`. After the error, the file and the dict stay as they were. If you then call
-`store()`, the library keeps the damaged file under [another name](API.md#storepath-str--none---none).
+`store()` for the same path, the library keeps the damaged file under [another name](API.md#storepath-str--none---none).
+A store to another path leaves the damaged file untouched. The linked section gives the recovery steps.
 
 A person who can write the file can thus delete your data or put old data back, without the key. If an empty dict is
 not a valid state for your program, check for it after the load, before you save.
