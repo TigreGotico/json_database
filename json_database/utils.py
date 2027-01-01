@@ -12,6 +12,10 @@ _NEWLINE_RE = re.compile(r'\r\n?|\n')
 class DummyLock:
     """ A fake lock.
 
+    Gives no protection against concurrent access. The mode disable_lock=True
+    is for one thread only. A store in one thread during a reload in another
+    thread can raise RuntimeError or write an incomplete file without an error.
+
     Arguments:
         path (str): path to the lockfile for the lock
     """

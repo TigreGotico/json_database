@@ -44,7 +44,9 @@ A save follows a symbolic link, keeps the file mode, and refuses a file that is 
 
 `ComboLock` holds a lock file in the system temporary directory, named after the file name only.
 Two files with the same name in different directories share one lock. `disable_lock=True` selects `DummyLock`,
-which does nothing.
+which does nothing. `DummyLock` gives no protection against concurrent access, so this mode is for one thread
+only. A store in one thread during a reload in another thread can raise `RuntimeError` or write an incomplete
+file without an error. Use the default `ComboLock` when more than one thread or process touches the object.
 
 ## Records
 
