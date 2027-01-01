@@ -65,7 +65,7 @@ zlib first.
 | An older copy of the file | **The old data**, with no message. |
 
 `EncryptedFileError` is a `ValueError`. After the error, the file and the dict stay as they were. If you then call
-`store()` for the same path, the library keeps the damaged file under [another name](API.md#storepath-str--none---none).
+`store()` for the same path, the new store completes and the library keeps the damaged file under [another name](API.md#storepath-str--none---none).
 A store to another path leaves the damaged file untouched. The linked section gives the recovery steps.
 
 A person who can write the file can thus delete your data or put old data back, without the key. If an empty dict is
