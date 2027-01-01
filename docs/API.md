@@ -26,7 +26,7 @@ JsonStorage(path: str, disable_lock: bool = False)
 | Parameter | Type | Default | Description |
 |---|---|---|---|
 | `path` | `str` | required | Absolute or relative path to the JSON file. `~` is expanded. |
-| `disable_lock` | `bool` | `False` | When `True` a no-op `DummyLock` is used instead of `ComboLock`. Disable only when you are certain there is no concurrent access. |
+| `disable_lock` | `bool` | `False` | When `True` a no-op `DummyLock` is used instead of `ComboLock`. This mode is for one thread only. See [DummyLock](#dummylock). |
 
 On construction the file is loaded immediately if it exists. If it does not
 exist the instance is an empty dict and no error is raised.
@@ -498,6 +498,13 @@ variant matches on string similarity.
 A lock that does nothing. Used when `disable_lock=True` is passed to any
 storage constructor. Implements the same interface as `combo_lock.ComboLock`
 (`acquire`, `release`, `__enter__`, `__exit__`).
+
+It gives no protection against concurrent access, so this mode is for one
+thread only. A store in one thread during a reload in another thread can raise
+`RuntimeError` or write an incomplete file without an error.
+
+When more than one thread or process touches the object, use the default lock:
+omit `disable_lock` or pass `disable_lock=False`.
 
 ---
 [← Prev](XDG.md) · [Home](index.md) · [Next →](ARCHITECTURE.md)
