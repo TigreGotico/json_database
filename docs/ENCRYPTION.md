@@ -8,7 +8,11 @@ see: XDG.md
 -->
 
 `EncryptedJsonStorage` keeps the dict in plain form in memory and writes it encrypted with AES-GCM.
-It needs the [`crypto` extra](INSTALL.md).
+It needs the [`crypto` extra](INSTALL.md). `EncryptedJsonStorageXDG(key, name)` writes to
+`<XDG data home>/json_database/<name>.ejson`.
+
+`store(path)` writes to `path`, or to the constructor path when `path` is omitted.
+A relative path is resolved against the current working directory.
 
 ## Example
 
@@ -55,13 +59,15 @@ zlib first.
 | File | Result of the load |
 | :--- | :--- |
 | Wrong key, or a changed value in the payload | `EncryptedFileError` |
-| `ciphertext` or `nonce` missing, or `{}` | `EncryptedFileError` |
+| `ciphertext` or `nonce` missing (a plain `{}` file is not encrypted) | `EncryptedFileError` |
 | Cut off, empty, or not JSON | `EncryptedFileError` |
 | No file, for a new object | **An empty dict**, with no message. |
+| A valid encrypted file that holds an empty dict | **An empty dict**, with no message. |
 | An older copy of the file | **The old data**, with no message. |
 
 `EncryptedFileError` is a `ValueError`. After the error, the file and the dict stay as they were. If you then call
-`store()`, the library keeps the damaged file under [another name](API.md#storepath-str--none---none).
+`store()` for the same path, the new store completes and the library keeps the damaged file under [another name](API.md#storepath-str--none---none).
+A store to another path leaves the damaged file untouched. The linked section gives the recovery steps.
 
 A person who can write the file can thus delete your data or put old data back, without the key. If an empty dict is
 not a valid state for your program, check for it after the load, before you save.
@@ -80,12 +86,6 @@ not a valid state for your program, check for it after the load, before you save
 - A person who can write the file can delete it or replace it with an older copy. See [a changed file](#a-changed-file).
 - The file name, size and modification time are visible. The size depends on the content.
 - The data in memory is plain.
-
-## Limits
-
-- `store(path)` ignores `path`. It writes to the path of the object.
-
-`EncryptedJsonStorageXDG(key, name)` writes to `<XDG data home>/json_database/<name>.ejson`.
 
 ---
 [← Prev](SEARCH.md) · [Home](index.md) · [Next →](XDG.md)

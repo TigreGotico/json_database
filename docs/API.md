@@ -133,6 +133,18 @@ EncryptedJsonStorage(encrypt_key: str, path: str, disable_lock: bool = False)
 | `path` | `str` | required | Path to the encrypted JSON file. |
 | `disable_lock` | `bool` | `False` | Passed to `JsonStorage`. |
 
+### Inherited Methods
+
+#### `store(path: str = None) -> None`
+
+`json_database/__init__.py`
+
+Writes the encrypted form of the dict to `path` (defaults to `self.path`), as
+[`JsonStorage.store`](#storepath-str--none---none) does. When `path` differs
+from `self.path`, the call leaves the file at `self.path` untouched. The dict in
+memory stays plaintext, also when the write fails. The file that this call
+writes contains ciphertext.
+
 ### Overridden Methods
 
 #### `load_local(path: str) -> None`
@@ -141,21 +153,16 @@ EncryptedJsonStorage(encrypt_key: str, path: str, disable_lock: bool = False)
 
 Replaces the content of the dict with the decrypted content of the file at
 `path`. When the file does not exist, nothing changes. When the file exists but
-does not decrypt, the method raises `EncryptedFileError`. This includes a cut
-file, an empty file, `{}`, a file that is not encrypted, a wrong key and
-decrypted content that is not a JSON object. The file and the content of the
+cannot be loaded, the method raises `EncryptedFileError`. This includes a cut
+file, an empty file, a file that is not encrypted (for example a plain `{}`),
+a wrong key and decrypted content that is not a JSON object. A valid encrypted
+file that holds an empty dict loads without an error. The file and the content of the
 dict stay as they were. The constructor and `reload()` raise the same error.
 
-If `reload()` raises and you then call `store()`, the damaged file is kept as a
-`.corrupt` file. See [`JsonStorage.store`](#storepath-str--none---none).
-
-#### `store(path: str = None) -> None`
-
-`json_database/__init__.py`
-
-Writes the encrypted form of the dict to `self.path`. The `path` argument is
-ignored. The dict in memory stays plaintext, also when the write fails. The file
-on disk always contains ciphertext.
+If `reload()` raises and you then call `store()` for the same path, the damaged
+file is kept as a `.corrupt` file. A store to another path leaves the damaged
+file untouched. See [`JsonStorage.store`](#storepath-str--none---none) for the
+recovery steps.
 
 ---
 

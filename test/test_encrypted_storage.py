@@ -380,3 +380,31 @@ class TestEncryptedJsonStorage:
                     storage["key"] = "modified"
         finally:
             os.chmod(test_file, 0o644)
+
+    def test_store_writes_to_the_given_path(self, tmp_path, encryption_key):
+        """store(path) writes the encrypted data to path."""
+        path = tmp_path / "store.ejson"
+        other = tmp_path / "other.ejson"
+        storage = EncryptedJsonStorage(encryption_key, str(path),
+                                       disable_lock=True)
+        storage["key"] = "value"
+        storage.store()
+        storage.store(str(other))
+
+        assert other.exists()
+        assert EncryptedJsonStorage(encryption_key, str(other),
+                                    disable_lock=True) == {"key": "value"}
+
+    def test_store_leaves_the_constructor_path_untouched(self, tmp_path,
+                                                         encryption_key):
+        """store(path) does not rewrite the file of the constructor."""
+        path = tmp_path / "store.ejson"
+        other = tmp_path / "other.ejson"
+        storage = EncryptedJsonStorage(encryption_key, str(path),
+                                       disable_lock=True)
+        storage["key"] = "value"
+        storage.store()
+        before = path.read_bytes()
+        storage.store(str(other))
+
+        assert path.read_bytes() == before

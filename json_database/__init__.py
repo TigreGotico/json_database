@@ -346,13 +346,6 @@ class EncryptedJsonStorage(JsonStorage):
             self.update(decrypted)
             self._unread_paths.discard(real_path)
 
-    def store(self, path=None):
-        """
-            store the json db locally, encrypted. The path argument is
-            ignored, the file is always self.path.
-        """
-        super().store()
-
     def _to_json(self):
         """Return the encrypted text. The content of self stays plain."""
         encrypted = json.loads(encrypt_as_json(self.encrypt_key, dict(self)))
