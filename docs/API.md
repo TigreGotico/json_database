@@ -154,8 +154,9 @@ writes contains ciphertext.
 Replaces the content of the dict with the decrypted content of the file at
 `path`. When the file does not exist, nothing changes. When the file exists but
 cannot be loaded, the method raises `EncryptedFileError`. This includes a cut
-file, an empty file, `{}`, a file that is not encrypted, a wrong key and
-decrypted content that is not a JSON object. The file and the content of the
+file, an empty file, a file that is not encrypted (for example a plain `{}`),
+a wrong key and decrypted content that is not a JSON object. A valid encrypted
+file that holds an empty dict loads without an error. The file and the content of the
 dict stay as they were. The constructor and `reload()` raise the same error.
 
 If `reload()` raises and you then call `store()` for the same path, the damaged

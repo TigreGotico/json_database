@@ -59,9 +59,10 @@ zlib first.
 | File | Result of the load |
 | :--- | :--- |
 | Wrong key, or a changed value in the payload | `EncryptedFileError` |
-| `ciphertext` or `nonce` missing, or `{}` | `EncryptedFileError` |
+| `ciphertext` or `nonce` missing (a plain `{}` file is not encrypted) | `EncryptedFileError` |
 | Cut off, empty, or not JSON | `EncryptedFileError` |
 | No file, for a new object | **An empty dict**, with no message. |
+| A valid encrypted file that holds an empty dict | **An empty dict**, with no message. |
 | An older copy of the file | **The old data**, with no message. |
 
 `EncryptedFileError` is a `ValueError`. After the error, the file and the dict stay as they were. If you then call
